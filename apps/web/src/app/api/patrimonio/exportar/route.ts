@@ -12,7 +12,7 @@ export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
 /**
- * Baixa, como arquivo, o que o banco mandou para a aba Saldos (contas e investimentos, do jeito que
+ * Baixa, como arquivo, o que o banco mandou para a aba Ações (contas e investimentos, do jeito que
  * vieram) e o que o app mostrou a partir disso, para conferir os valores. Só com a aba destrancada.
  * Não inclui chaves nem tokens.
  */
@@ -37,7 +37,7 @@ export async function GET() {
   return new NextResponse(body, {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Content-Disposition": `attachment; filename="corujinha-saldos-${monthOf(new Date())}.json"`,
+      "Content-Disposition": `attachment; filename="corujinha-acoes-${monthOf(new Date())}.json"`,
       "Cache-Control": "no-store",
     },
   });

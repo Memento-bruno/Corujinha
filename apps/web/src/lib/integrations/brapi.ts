@@ -1,0 +1,151 @@
+import "server-only";
+import type { Quote } from "../domain/market";
+import { env } from "../server/env";
+
+/**
+ * Cliente SOMENTE LEITURA da brapi.dev (cotações da B3). Só GETs públicos de cotação;
+ * o token nunca sai do servidor. As respostas ficam em cache por 15 minutos no servidor,
+ * para a aba não gastar o limite do plano gratuito a cada abertura.
+ */
+const BASE = "https://brapi.dev/api";
+const TTL_MS = 15 * 60_000;
+const cache = new Map<string, { at: number; value: unknown }>();
+
+export class BrapiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "BrapiError";
+  }
+}
+
+export function isBrapiConfigured(): boolean {
+  return Boolean(env.brapiToken);
+}
+
+async function get<T>(path: string, params: Record<string, string | undefined>): Promise<T> {
+  const url = new URL(`${BASE}${path}`);
+  for (const [k, v] of Object.entries(params)) if (v) url.searchParams.set(k, v);
+  const key = url.toString();
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < TTL_MS) return hit.value as T;
+  // O token vai no cabeçalho, nunca na URL (não fica em log).
+  let res: Response;
+  try {
+    res = await fetch(url, { headers: { Authorization: `Bearer ${env.brapiToken}` }, cache: "no-store", signal: AbortSignal.timeout(20_000) });
+  } catch {
+    throw new BrapiError(0, "Não consegui falar com a brapi (cotações). Tente de novo em instantes.");
+  }
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    const hint = res.status === 401 || res.status === 403 ? " Confira o BRAPI_TOKEN." : res.status === 429 ? " Limite de consultas do plano atingido; tente mais tarde." : "";
+    throw new BrapiError(res.status, `brapi ${res.status} em ${url.pathname}.${hint} ${text.slice(0, 120)}`.trim());
+  }
+  const body = (await res.json()) as T;
+  cache.set(key, { at: Date.now(), value: body });
+  return body;
+}
+
+interface RawQuote {
+  symbol: string;
+  shortName?: string | null;
+  longName?: string | null;
+  logourl?: string | null;
+  regularMarketPrice?: number | null;
+  regularMarketChangePercent?: number | null;
+  fiftyTwoWeekLow?: number | null;
+  fiftyTwoWeekHigh?: number | null;
+  priceEarnings?: number | null;
+  historicalDataPrice?: { date: number; close?: number | null }[] | null;
+  dividendsData?: { cashDividends?: { rate?: number | null; paymentDate?: string | null }[] | null } | null;
+}
+
+interface RawListItem {
+  stock: string;
+  name?: string | null;
+  close?: number | null;
+  change?: number | null;
+  volume?: number | null;
+  market_cap?: number | null;
+  logo?: string | null;
+  sector?: string | null;
+  type?: string | null;
+}
+
+const cents = (v: number | null | undefined): number => Math.round((v ?? 0) * 100);
+
+export function tickerType(t: string): Quote["type"] {
+  if (/^[A-Z]{4}11$/.test(t)) return "fund";
+  if (/^[A-Z]{4}3[1-5]$/.test(t)) return "bdr";
+  if (/^[A-Z]{4}(3|4|5|6|7|8)$/.test(t)) return "stock";
+  return "other";
+}
+
+/** Converte a cotação da brapi para o formato do app. Dividendos: soma dos pagos nos últimos 12 meses. */
+export function toQuote(r: RawQuote, extra?: { sector?: string | null; type?: string | null }, now = new Date()): Quote | null {
+  const price = cents(r.regularMarketPrice);
+  if (!price) return null;
+  const since = new Date(now.getTime() - 365 * 86_400_000).toISOString().slice(0, 10);
+  const divs = (r.dividendsData?.cashDividends ?? []).filter((d) => d.paymentDate && d.paymentDate.slice(0, 10) >= since && d.paymentDate.slice(0, 10) <= now.toISOString().slice(0, 10));
+  const hasDivData = Array.isArray(r.dividendsData?.cashDividends);
+  const closes = (r.historicalDataPrice ?? [])
+    .filter((h) => typeof h.close === "number")
+    .sort((a, b) => a.date - b.date)
+    .map((h) => cents(h.close));
+  const t = extra?.type?.toLowerCase();
+  return {
+    ticker: r.symbol.toUpperCase(),
+    name: (r.longName || r.shortName || r.symbol).trim(),
+    logo: r.logourl ?? undefined,
+    sector: extra?.sector ?? undefined,
+    price,
+    dayChangePct: r.regularMarketChangePercent ?? 0,
+    low52: r.fiftyTwoWeekLow ? cents(r.fiftyTwoWeekLow) : undefined,
+    high52: r.fiftyTwoWeekHigh ? cents(r.fiftyTwoWeekHigh) : undefined,
+    pe: typeof r.priceEarnings === "number" ? r.priceEarnings : undefined,
+    dividends12m: hasDivData ? divs.reduce((s, d) => s + cents(d.rate), 0) : undefined,
+    lastDividendAt: divs.map((d) => d.paymentDate!.slice(0, 10)).sort().pop(),
+    closes: closes.length ? closes : undefined,
+    type: t === "stock" || t === "fund" || t === "bdr" ? t : tickerType(r.symbol.toUpperCase()),
+  };
+}
+
+/** Cotações completas (com dividendos e 3 meses de histórico) de até 20 papéis por chamada. */
+export async function getQuotes(tickers: string[], meta: Map<string, { sector?: string | null; type?: string | null }> = new Map()): Promise<Quote[]> {
+  const out: Quote[] = [];
+  const list = [...new Set(tickers.map((t) => t.toUpperCase()))];
+  for (let i = 0; i < list.length; i += 20) {
+    const chunk = list.slice(i, i + 20);
+    const r = await get<{ results?: RawQuote[] }>(`/quote/${chunk.map(encodeURIComponent).join(",")}`, {
+      range: "3mo",
+      interval: "1d",
+      fundamental: "true",
+      dividends: "true",
+    });
+    for (const raw of r.results ?? []) {
+      const q = toQuote(raw, meta.get(raw.symbol.toUpperCase()));
+      if (q) out.push(q);
+    }
+  }
+  return out;
+}
+
+/** Maiores empresas da bolsa (por valor de mercado), com setor. */
+export async function listTop(limit = 60, type: "stock" | "fund" = "stock"): Promise<RawListItem[]> {
+  const r = await get<{ stocks?: RawListItem[] }>("/quote/list", { sortBy: "market_cap_basic", sortOrder: "desc", limit: String(limit), type });
+  return r.stocks ?? [];
+}
+
+/** Ibovespa: valor e variação do dia, com 3 meses de histórico. */
+export async function getIbov(): Promise<{ value: number; dayChangePct: number; closes?: number[] } | null> {
+  const r = await get<{ results?: RawQuote[] }>("/quote/%5EBVSP", { range: "3mo", interval: "1d" });
+  const raw = r.results?.[0];
+  if (!raw?.regularMarketPrice) return null;
+  const closes = (raw.historicalDataPrice ?? [])
+    .filter((h) => typeof h.close === "number")
+    .sort((a, b) => a.date - b.date)
+    .map((h) => h.close as number);
+  return { value: raw.regularMarketPrice, dayChangePct: raw.regularMarketChangePercent ?? 0, closes: closes.length ? closes : undefined };
+}

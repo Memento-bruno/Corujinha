@@ -1,16 +1,19 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, CandlestickChart, CreditCard, Download, Eye, EyeOff, KeyRound, Landmark, Loader2, Lock, LockOpen, PiggyBank, RefreshCw, TrendingUp, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, CandlestickChart, CreditCard, Download, Eye, EyeOff, Flame, KeyRound, Loader2, Lock, LockOpen, Percent, RefreshCw, Sparkles, TrendingDown, TrendingUp } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDerived, useFmt } from "@/lib/client/derived";
 import { api, useStore } from "@/lib/client/store";
 import type { Cents, UserId } from "@/lib/domain/types";
-import { fakeWealth, GROUP_LABEL, GROUP_ORDER, GROUPS_ALWAYS, groupStocks, wealthTotals, type StockGroup, type WealthGroup, type WealthItem, type WealthSnapshot } from "@/lib/domain/wealth";
+import { fakeWealth, groupStocks, wealthTotals, type StockGroup, type WealthSnapshot } from "@/lib/domain/wealth";
+import { belowHigh52, movers, periodChangePct, screenDividendDips, sectorTrends, yield12m, type MarketSnapshot, type Quote } from "@/lib/domain/market";
 import { cn } from "@/lib/utils";
 import { PERSON } from "../home/colors";
 import { Card, CardHeader } from "../ui/card";
 import { IconBox } from "../ui/icon-box";
+
+type Data = WealthSnapshot & { market: MarketSnapshot };
 
 interface VaultStatus {
   hasPassword: boolean;
@@ -19,23 +22,6 @@ interface VaultStatus {
   canReset: boolean;
   setBy?: UserId;
 }
-
-const GROUP_ICON: Record<WealthGroup, React.ReactNode> = {
-  CONTA: <Wallet />,
-  COFRINHO: <PiggyBank />,
-  RENDA_FIXA: <Landmark />,
-  FUNDOS: <TrendingUp />,
-  ACOES: <CandlestickChart />,
-  PREVIDENCIA: <Landmark />,
-  OUTROS: <Wallet />,
-};
-
-const EMPTY: Partial<Record<WealthGroup, string>> = {
-  CONTA: "Nenhuma conta corrente ou poupança nas conexões.",
-  COFRINHO: "Nenhum cofrinho ou caixinha encontrado nas conexões.",
-  RENDA_FIXA: "Nenhum CDB, Tesouro ou outro título de renda fixa nas conexões.",
-  ACOES: "Nenhuma ação, FII ou ETF nas conexões. Se a corretora não enviar pelo Open Finance, eles não aparecem aqui.",
-};
 
 const pillBtn =
   "inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-zinc-300 bg-white px-4 text-sm font-semibold text-zinc-900 transition hover:bg-zinc-50 disabled:opacity-60";
@@ -57,11 +43,11 @@ function minutesLeft(iso: string): number {
   return Math.max(1, Math.ceil((Date.parse(iso) - Date.now()) / 60_000));
 }
 
-/** Aba Saldos: entra com senha; mostra contas, cofrinhos e investimentos do casal (só leitura). */
-export function SaldosView() {
+/** Aba Ações: entra com senha; mostra a carteira de ações do casal e o mercado (só leitura). */
+export function AcoesView() {
   const { toast } = useStore();
   const [status, setStatus] = useState<VaultStatus | null>(null);
-  const [data, setData] = useState<WealthSnapshot | null>(null);
+  const [data, setData] = useState<Data | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -79,7 +65,7 @@ export function SaldosView() {
     setLoading(true);
     setError(null);
     try {
-      setData(await api<WealthSnapshot>("/api/patrimonio"));
+      setData(await api<Data>("/api/patrimonio"));
     } catch (e) {
       const err = e as Error & { code?: string };
       if (err.code === "LOCKED") {
@@ -147,7 +133,7 @@ export function SaldosView() {
       <div className="flex items-center justify-between gap-3 pt-1">
         <h2 className="flex items-center gap-2 text-base font-semibold text-zinc-900">
           <LockOpen className="size-4 text-emerald-600" />
-          Saldos e investimentos
+          Ações e mercado
         </h2>
         <div className="flex items-center gap-2">
           <button type="button" className={pillBtn} onClick={() => void loadData()} disabled={loading}>
@@ -178,10 +164,10 @@ export function SaldosView() {
       {!data && loading && (
         <Card className="flex items-center gap-3 text-sm text-zinc-500">
           <Loader2 className="size-4 animate-spin" />
-          Buscando os saldos nos bancos… (pode levar alguns segundos)
+          Buscando a carteira e as cotações… (pode levar alguns segundos)
         </Card>
       )}
-      {data && <Wealth data={data} onLock={lock} onToast={toast} />}
+      {data && <Stocks data={data} onToast={toast} />}
       <p className="px-1 text-xs text-zinc-400">
         A aba tranca sozinha {status.unlockedUntil ? `às ${new Date(status.unlockedUntil).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : "em 10 minutos"}. Só leitura: o Corujinha não movimenta nada.
       </p>
@@ -251,16 +237,16 @@ function Gate({ status, onUnlocked }: { status: VaultStatus; onUnlocked: (s: Vau
         <div className="relative">
           <IconBox className="mx-auto size-14 rounded-2xl [&_svg]:size-7">{locked ? <Lock /> : creating ? <KeyRound /> : <Lock />}</IconBox>
           <h2 className="mt-4 text-lg font-bold text-zinc-900">
-            {locked ? "Aba travada" : mode === "create" ? "Crie a senha da aba Saldos" : mode === "reset" ? "Nova senha para a aba Saldos" : "Aba Saldos"}
+            {locked ? "Aba travada" : mode === "create" ? "Crie a senha da aba Ações" : mode === "reset" ? "Nova senha para a aba Ações" : "Aba Ações"}
           </h2>
           <p className="mt-1 text-sm text-zinc-500">
             {locked
               ? `Muitas tentativas erradas. Tente de novo em ${minutesLeft(locked)} min.`
               : mode === "create"
-                ? "Uma senha só para o casal. Ela protege os saldos, cofrinhos e investimentos de quem pegar o celular desbloqueado."
+                ? "Uma senha só para o casal. Ela protege a carteira de ações de quem pegar o celular desbloqueado."
                 : mode === "reset"
                   ? "Você acabou de entrar com o Google, então pode criar uma senha nova. A antiga deixa de valer."
-                  : `Digite a senha do casal para ver saldos, cofrinhos e investimentos.${setByName ? ` (criada por ${setByName})` : ""}`}
+                  : `Digite a senha do casal para ver as ações e o mercado.${setByName ? ` (criada por ${setByName})` : ""}`}
           </p>
           {!locked && (
             <form className="mt-6 space-y-3 text-left" onSubmit={submit}>
@@ -328,25 +314,70 @@ function Gate({ status, onUnlocked }: { status: VaultStatus; onUnlocked: (s: Vau
   );
 }
 
-function Wealth({ data: raw, onToast }: { data: WealthSnapshot; onLock: () => void; onToast: (m: string) => void }) {
+
+const pct = (v: number, digits = 1) => `${v > 0 ? "+" : ""}${v.toFixed(digits).replace(".", ",")}%`;
+const tone = (v: number) => (v > 0 ? "text-emerald-600" : v < 0 ? "text-rose-600" : "text-zinc-500");
+const qty = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} ${n === 1 ? "papel" : "papéis"}`;
+
+/** Linha fininha com os fechamentos (anima desenhando). */
+function Spark({ values, className }: { values?: number[]; className?: string }) {
+  if (!values || values.length < 2) return null;
+  const w = 120;
+  const h = 32;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  const pts = values.map((v, i) => `${((i / (values.length - 1)) * w).toFixed(1)},${(h - ((v - min) / span) * (h - 4) - 2).toFixed(1)}`).join(" ");
+  const up = values[values.length - 1] >= values[0];
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className={cn("h-8 w-[120px]", className)} aria-hidden>
+      <motion.polyline
+        fill="none"
+        stroke={up ? "#059669" : "#e11d48"}
+        strokeWidth="2"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+        points={pts}
+        initial={{ pathLength: 0 }}
+        animate={{ pathLength: 1 }}
+        transition={{ duration: 0.8, ease: "easeOut" }}
+      />
+    </svg>
+  );
+}
+
+function Logo({ q, size = "size-9" }: { q: Quote; size?: string }) {
+  return q.logo ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={q.logo} alt="" className={cn(size, "shrink-0 rounded-xl bg-white object-contain ring-1 ring-zinc-100")} />
+  ) : (
+    <span className={cn(size, "flex shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-[11px] font-bold text-zinc-600")}>{q.ticker.slice(0, 4)}</span>
+  );
+}
+
+function Stocks({ data: raw, onToast }: { data: Data; onToast: (m: string) => void }) {
   const { view, fakeSeed } = useStore();
   const d = useDerived();
-  const data = useMemo(() => (fakeSeed ? fakeWealth(fakeSeed, raw) : raw), [raw, fakeSeed]);
+  const data = useMemo(() => (fakeSeed ? { ...fakeWealth(fakeSeed, raw), market: raw.market } : raw), [raw, fakeSeed]);
+  const market = data.market;
   const items = useMemo(() => data.items.filter((i) => view === "COUPLE" || i.owner === view), [data.items, view]);
   const cards = useMemo(() => data.cards.filter((c) => view === "COUPLE" || c.owner === view), [data.cards, view]);
   const totals = useMemo(() => wealthTotals(items), [items]);
+  const groups = useMemo(() => groupStocks(items), [items]);
   const fmt = useFmt(totals.total);
   const first = (u: UserId) => d.users[u].name.split(" ")[0];
-  const invested = totals.total - totals.byGroup.CONTA;
-  const profit = items.reduce((s, i) => s + (i.profit ?? 0), 0);
+  const quoteOf = useMemo(() => new Map([...market.held, ...market.universe].map((q) => [q.ticker, q])), [market]);
   const withErrors = data.institutions.filter((i) => i.error);
-  const groups = GROUP_ORDER.map((g) => ({ g, list: items.filter((i) => i.group === g).sort((a, b) => b.balance - a.balance) })).filter(
-    (x) => x.list.length || GROUPS_ALWAYS.includes(x.g),
-  );
-  const updated = data.institutions.map((i) => i.updatedAt).filter(Boolean).sort()[0];
+  // Quanto pagamos, só se o banco informou em todas as posições.
+  const paidAll = groups.every((g) => g.paid !== undefined) && groups.length ? groups.reduce((s, g) => s + (g.paid ?? 0), 0) : undefined;
+  const profitAll = groups.every((g) => g.profit !== undefined) && groups.length ? groups.reduce((s, g) => s + (g.profit ?? 0), 0) : undefined;
+  const heldTickers = new Set(groups.map((g) => g.key));
+  const screened = useMemo(() => screenDividendDips([...market.universe, ...market.held.filter((q) => !market.universe.some((u) => u.ticker === q.ticker))]), [market]);
+  const trends = useMemo(() => sectorTrends(market.universe), [market.universe]);
+  const mv = useMemo(() => movers(market.universe, 4), [market.universe]);
 
   useEffect(() => {
-    if (data.demo) onToast("Modo demonstração: saldos de exemplo.");
+    if (data.demo) onToast("Modo demonstração: carteira e cotações de exemplo.");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.demo]);
 
@@ -364,36 +395,33 @@ function Wealth({ data: raw, onToast }: { data: WealthSnapshot; onLock: () => vo
           </div>
         </Card>
       )}
+      {market.error && (
+        <Card className="flex items-start gap-3 border-amber-100 bg-amber-50 text-sm text-amber-800">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          <p>Cotações indisponíveis agora: {market.error}</p>
+        </Card>
+      )}
 
       {/* Resumo */}
       <div className="grid gap-4 md:grid-cols-[1.4fr_1fr]">
         <Card className="relative overflow-hidden">
           <div className="pointer-events-none absolute -top-10 -right-10 size-44 rounded-full bg-gradient-to-br from-brand-100 via-sky-100 to-emerald-100 opacity-80 blur-2xl" />
           <div className="relative">
-            <p className="text-xs text-zinc-500">Patrimônio {view === "COUPLE" ? "do casal" : `de ${first(view)}`}</p>
+            <p className="text-xs text-zinc-500">Investido em ações {view === "COUPLE" ? "pelo casal" : `por ${first(view)}`}</p>
             <motion.p key={totals.total} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mt-1 text-4xl font-bold tracking-tight text-zinc-900">
               {fmt.privacy ? "100%" : fmt.money(totals.total)}
             </motion.p>
             <div className="mt-4 grid grid-cols-3 gap-3 text-sm">
-              <Stat label="Nas contas" value={fmt.money(totals.byGroup.CONTA)} />
-              <Stat label="Guardado e investido" value={fmt.money(invested)} />
-              <Stat label="Rendimento" value={profit ? fmt.money(profit, undefined, { signed: true }) : "—"} tone={profit > 0 ? "text-emerald-600" : undefined} />
+              <Stat label="Compramos por" value={paidAll === undefined ? "não informado" : fmt.money(paidAll)} muted={paidAll === undefined} />
+              <Stat label="Papéis diferentes" value={String(groups.length)} />
+              <Stat label="Rendimento (banco)" value={profitAll === undefined ? "não informado" : fmt.money(profitAll, undefined, { signed: true })} tone={profitAll !== undefined ? tone(profitAll) : undefined} muted={profitAll === undefined} />
             </div>
             {view === "COUPLE" && totals.total > 0 && (
               <div className="mt-5">
                 <div className="flex h-2.5 overflow-hidden rounded-full bg-zinc-100">
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${(100 * totals.byOwner.USER_A) / totals.total}%` }}
-                    transition={{ duration: 0.6, ease: "easeOut" }}
-                    style={{ background: PERSON.USER_A.bg }}
-                  />
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${(100 * totals.byOwner.USER_B) / totals.total}%` }}
-                    transition={{ duration: 0.6, ease: "easeOut" }}
-                    style={{ background: PERSON.USER_B.bg }}
-                  />
+                  {(["USER_A", "USER_B"] as UserId[]).map((u) => (
+                    <motion.div key={u} initial={{ width: 0 }} animate={{ width: `${(100 * totals.byOwner[u]) / totals.total}%` }} transition={{ duration: 0.6, ease: "easeOut" }} style={{ background: PERSON[u].bg }} />
+                  ))}
                 </div>
                 <div className="mt-2 flex justify-between text-xs text-zinc-600">
                   {(["USER_A", "USER_B"] as UserId[]).map((u) => (
@@ -410,65 +438,124 @@ function Wealth({ data: raw, onToast }: { data: WealthSnapshot; onLock: () => vo
         </Card>
 
         <Card>
-          <CardHeader title="Onde está" subtitle="Por tipo" />
-          <ul className="space-y-2.5">
-            {GROUP_ORDER.filter((g) => totals.byGroup[g] > 0).map((g, i) => {
-              const pct = (100 * totals.byGroup[g]) / Math.max(1, totals.total);
-              return (
-                <li key={g}>
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-zinc-700">{GROUP_LABEL[g]}</span>
-                    <span className="font-semibold text-zinc-900">{fmt.privacy ? fmt.pct(pct) : fmt.money(totals.byGroup[g])}</span>
-                  </div>
-                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-zinc-100">
-                    <motion.div
-                      className="h-full rounded-full bg-zinc-900"
-                      initial={{ width: 0 }}
-                      animate={{ width: `${pct}%` }}
-                      transition={{ duration: 0.5, delay: 0.05 * i, ease: "easeOut" }}
-                    />
-                  </div>
+          <CardHeader title="Bolsa hoje" subtitle={market.configured ? "Ibovespa, últimos 3 meses" : "Cotações desligadas"} />
+          {market.ibov ? (
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-2xl font-bold text-zinc-900">{market.ibov.value.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}</p>
+                <p className={cn("text-sm font-semibold", tone(market.ibov.dayChangePct))}>{pct(market.ibov.dayChangePct, 2)} hoje</p>
+                {periodChangePct(market.ibov.closes) !== undefined && (
+                  <p className="text-xs text-zinc-500">{pct(periodChangePct(market.ibov.closes)!)} em 3 meses</p>
+                )}
+              </div>
+              <Spark values={market.ibov.closes} className="h-12 w-[140px]" />
+            </div>
+          ) : (
+            <p className="text-sm text-zinc-500">
+              {market.configured ? "Sem dados do Ibovespa agora." : "Para ver cotações, dividendos e tendências, configure a variável BRAPI_TOKEN (token gratuito em brapi.dev)."}
+            </p>
+          )}
+          {trends.length > 0 && (
+            <ul className="mt-3 space-y-1.5 border-t border-zinc-100 pt-3">
+              {[...trends.slice(0, 2), ...trends.slice(-2)].filter((t, i, a) => a.indexOf(t) === i).map((t) => (
+                <li key={t.sector} className="flex items-center justify-between text-xs">
+                  <span className="truncate text-zinc-600">{t.sector}</span>
+                  <span className={cn("font-semibold", tone(t.avgChangePct))}>{pct(t.avgChangePct)}</span>
                 </li>
-              );
-            })}
-            {totals.total === 0 && <li className="text-sm text-zinc-500">Nenhum saldo encontrado nas conexões.</li>}
-          </ul>
+              ))}
+            </ul>
+          )}
         </Card>
       </div>
 
-      {/* Grupos */}
-      <AnimatePresence initial={false}>
-        {groups.map(({ g, list }) => (
-          <motion.div key={g} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <Card>
-              <CardHeader
-                icon={<IconBox>{GROUP_ICON[g]}</IconBox>}
-                title={GROUP_LABEL[g]}
-                subtitle={(() => {
-                  const n = g === "ACOES" ? groupStocks(list).length : list.length;
-                  return n ? `${n} ${n === 1 ? "item" : "itens"}` : "Nada por enquanto";
-                })()}
-                action={list.length ? <span className="text-sm font-bold text-zinc-900">{fmt.money(totals.byGroup[g])}</span> : undefined}
-              />
-              {list.length && g === "ACOES" ? (
-                <ul className="divide-y divide-zinc-100">
-                  {groupStocks(list).map((sg) => (
-                    <StockRow key={sg.key} group={sg} money={fmt.money} privacy={fmt.privacy} couple={view === "COUPLE"} nameOf={first} />
-                  ))}
-                </ul>
-              ) : list.length ? (
-                <ul className="divide-y divide-zinc-100">
-                  {list.map((i) => (
-                    <Row key={i.id} item={i} money={fmt.money} privacy={fmt.privacy} showOwner={view === "COUPLE"} ownerName={first(i.owner)} />
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-sm text-zinc-500">{EMPTY[g]}</p>
-              )}
+      {/* Carteira */}
+      <Card>
+        <CardHeader
+          icon={<IconBox><CandlestickChart /></IconBox>}
+          title="Nossa carteira"
+          subtitle={groups.length ? `${groups.length} ${groups.length === 1 ? "papel" : "papéis"} · o que o banco informou` : "Nada por enquanto"}
+          action={groups.length ? <span className="text-sm font-bold text-zinc-900">{fmt.money(totals.total)}</span> : undefined}
+        />
+        {groups.length ? (
+          <ul className="divide-y divide-zinc-100">
+            {groups.map((g) => (
+              <HoldingRow key={g.key} group={g} quote={quoteOf.get(g.key)} money={fmt.money} privacy={fmt.privacy} couple={view === "COUPLE"} nameOf={first} />
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-zinc-500">Nenhuma ação, FII ou ETF veio pelas conexões. Se a corretora não enviar pelo Open Finance, eles não aparecem aqui.</p>
+        )}
+      </Card>
+
+      {/* Filtro de oportunidades */}
+      {market.configured && (
+        <Card>
+          <CardHeader
+            icon={<IconBox><Sparkles /></IconBox>}
+            title="Pagam dividendos e estão em baixa"
+            subtitle={`Filtro por regras: dividendos ≥ 6% em 12 meses e preço ≥ 15% abaixo da máxima do ano · ${market.universe.length} maiores da bolsa`}
+          />
+          {screened.length ? (
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {screened.slice(0, 8).map(({ quote: q, yieldPct, belowHighPct, reasons }) => (
+                <li key={q.ticker} className="rounded-2xl border border-zinc-100 p-3">
+                  <div className="flex items-center gap-3">
+                    <Logo q={q} />
+                    <div className="min-w-0 flex-1">
+                      <p className="flex items-center gap-2 text-sm font-semibold text-zinc-900">
+                        {q.ticker}
+                        {heldTickers.has(q.ticker) && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">na carteira</span>}
+                      </p>
+                      <p className="truncate text-xs text-zinc-500">{q.name}{q.sector ? ` · ${q.sector}` : ""}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm font-semibold text-zinc-900">{fmt.privacy ? "•••" : fmt.money(q.price)}</p>
+                      <p className={cn("text-xs font-semibold", tone(q.dayChangePct))}>{pct(q.dayChangePct)} hoje</p>
+                    </div>
+                  </div>
+                  <div className="mt-2 flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700"><Percent className="size-3" />{yieldPct.toFixed(1).replace(".", ",")}% dividendos</span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700"><TrendingDown className="size-3" />{belowHighPct.toFixed(0)}% da máxima</span>
+                    <Spark values={q.closes} className="ml-auto h-6 w-[80px]" />
+                  </div>
+                  <ul className="mt-2 list-disc pl-4 text-[11px] text-zinc-500">
+                    {reasons.map((r) => <li key={r}>{r}</li>)}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-zinc-500">{market.universe.length ? "Nenhum papel das maiores empresas bate as duas regras hoje." : "Sem cotações agora."}</p>
+          )}
+          <p className="mt-3 text-[11px] text-zinc-400">É só um filtro com números da bolsa, não é recomendação. Antes de investir, olhe a empresa com calma.</p>
+        </Card>
+      )}
+
+      {/* Altas e baixas */}
+      {market.universe.length > 0 && (
+        <div className="grid gap-4 md:grid-cols-2">
+          {[
+            { title: "Maiores altas do dia", list: mv.up, icon: <ArrowUpRight /> },
+            { title: "Maiores baixas do dia", list: mv.down, icon: <ArrowDownRight /> },
+          ].map(({ title, list, icon }) => (
+            <Card key={title}>
+              <CardHeader icon={<IconBox>{icon}</IconBox>} title={title} subtitle="Entre as maiores da bolsa" />
+              <ul className="divide-y divide-zinc-100">
+                {list.map((q) => (
+                  <li key={q.ticker} className="flex items-center gap-3 py-2">
+                    <Logo q={q} size="size-8" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-zinc-900">{q.ticker}{heldTickers.has(q.ticker) ? <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">na carteira</span> : null}</p>
+                      <p className="truncate text-xs text-zinc-500">{q.name}</p>
+                    </div>
+                    <span className={cn("text-sm font-bold", tone(q.dayChangePct))}>{pct(q.dayChangePct)}</span>
+                  </li>
+                ))}
+              </ul>
             </Card>
-          </motion.div>
-        ))}
-      </AnimatePresence>
+          ))}
+        </div>
+      )}
 
       {/* Limites dos cartões */}
       {cards.length > 0 && (
@@ -477,7 +564,7 @@ function Wealth({ data: raw, onToast }: { data: WealthSnapshot; onLock: () => vo
           <ul className="grid gap-3 sm:grid-cols-2">
             {cards.map((c) => {
               const used = Math.max(0, c.limit - c.available);
-              const pct = Math.min(100, (100 * used) / Math.max(1, c.limit));
+              const p = Math.min(100, (100 * used) / Math.max(1, c.limit));
               return (
                 <li key={c.id} className="rounded-2xl border border-zinc-100 p-3">
                   <div className="flex items-center justify-between text-sm">
@@ -485,15 +572,10 @@ function Wealth({ data: raw, onToast }: { data: WealthSnapshot; onLock: () => vo
                       <span className="size-2 rounded-full" style={{ background: PERSON[c.owner].bg }} />
                       {c.name}
                     </span>
-                    <span className="text-zinc-500">{fmt.pct(pct)} usado</span>
+                    <span className="text-zinc-500">{fmt.pct(p)} usado</span>
                   </div>
                   <div className="mt-2 h-2 overflow-hidden rounded-full bg-zinc-100">
-                    <motion.div
-                      className={cn("h-full rounded-full", pct > 80 ? "bg-rose-500" : pct > 50 ? "bg-amber-400" : "bg-emerald-500")}
-                      initial={{ width: 0 }}
-                      animate={{ width: `${pct}%` }}
-                      transition={{ duration: 0.5, ease: "easeOut" }}
-                    />
+                    <motion.div className={cn("h-full rounded-full", p > 80 ? "bg-rose-500" : p > 50 ? "bg-amber-400" : "bg-emerald-500")} initial={{ width: 0 }} animate={{ width: `${p}%` }} transition={{ duration: 0.5, ease: "easeOut" }} />
                   </div>
                   {!fmt.privacy && (
                     <p className="mt-1.5 text-xs text-zinc-500">
@@ -508,69 +590,37 @@ function Wealth({ data: raw, onToast }: { data: WealthSnapshot; onLock: () => vo
       )}
 
       <p className="px-1 text-xs text-zinc-400">
-        {data.demo ? "Dados de exemplo (modo demonstração)." : `Bancos: ${data.institutions.map((i) => i.name).join(", ")}.`}
-        {updated && !data.demo ? ` Última leitura do banco ${ago(updated)}.` : ""} Nada daqui fica salvo no Corujinha.
+        {data.demo ? "Dados de exemplo (modo demonstração)." : `Carteira: ${data.institutions.map((i) => i.name).join(", ")} via Open Finance.`}
+        {market.configured && !data.demo ? " Cotações: brapi.dev (B3), com até 15 min de atraso." : ""} Nada daqui fica salvo no Corujinha.
       </p>
     </>
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
+function Stat({ label, value, tone: t, muted }: { label: string; value: string; tone?: string; muted?: boolean }) {
   return (
     <div className="rounded-2xl bg-zinc-50 px-3 py-2">
       <p className="text-[11px] text-zinc-500">{label}</p>
-      <p className={cn("truncate text-sm font-bold text-zinc-900", tone)}>{value}</p>
+      <p className={cn("truncate text-sm font-bold text-zinc-900", t, muted && "text-zinc-400 font-semibold")}>{value}</p>
     </div>
   );
 }
 
-function Row({
-  item,
-  money,
-  privacy,
-  showOwner,
-  ownerName,
-}: {
-  item: WealthItem;
-  money: (c: number, b?: number, o?: { signed?: boolean }) => string;
-  privacy: boolean;
-  showOwner: boolean;
-  ownerName: string;
-}) {
-  return (
-    <li className="flex items-center gap-3 py-2.5">
-      <span className="size-2.5 shrink-0 rounded-full" style={{ background: PERSON[item.owner].bg }} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-zinc-900">{item.name}</p>
-        <p className="truncate text-xs text-zinc-500">
-          {item.institution}
-          {showOwner ? ` · ${ownerName}` : ""}
-          {item.detail ? ` · ${item.detail}` : ""}
-        </p>
-      </div>
-      <div className="text-right">
-        <p className="text-sm font-semibold text-zinc-900">{money(item.balance)}</p>
-        {item.profit !== undefined && <p className={cn("text-xs", item.profit >= 0 ? "text-emerald-600" : "text-rose-600")}>{money(item.profit, undefined, { signed: true })}</p>}
-        {item.net !== undefined && !privacy && <p className="text-[11px] text-zinc-400">líquido {money(item.net)}</p>}
-      </div>
-    </li>
-  );
-}
-
-const qty = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} ${n === 1 ? "papel" : "papéis"}`;
-
 /**
- * Uma ação/FII: total do casal, por quanto compramos e quanto está hoje, e a parte de cada um.
- * Tudo vem do banco; o que ele não informou aparece como "não informado", nunca é calculado.
+ * Um papel da carteira: o que o banco informou (quantidade, quanto pagamos, quanto vale) e,
+ * ao lado, a cotação da bolsa (preço agora, variação do dia, dividendos, distância da máxima).
+ * O que o banco não informou aparece como "não informado", nunca é calculado.
  */
-function StockRow({
+function HoldingRow({
   group: g,
+  quote: q,
   money,
   privacy,
   couple,
   nameOf,
 }: {
   group: StockGroup;
+  quote?: Quote;
   money: (c: number, b?: number, o?: { signed?: boolean }) => string;
   privacy: boolean;
   couple: boolean;
@@ -578,6 +628,8 @@ function StockRow({
 }) {
   const owners = new Set(g.positions.map((p) => p.owner));
   const shared = couple && owners.size > 1;
+  const y = q ? yield12m(q) : undefined;
+  const b = q ? belowHigh52(q) : undefined;
   const cell = (label: string, v?: Cents, opts?: { signed?: boolean; tone?: string }) => (
     <div className="rounded-xl bg-zinc-50 px-2.5 py-1.5">
       <p className="text-[10px] text-zinc-500">{label}</p>
@@ -589,36 +641,59 @@ function StockRow({
   return (
     <li className="py-3">
       <div className="flex items-center gap-3">
-        {!shared && <span className="size-2.5 shrink-0 rounded-full" style={{ background: PERSON[g.positions[0].owner].bg }} />}
-        {shared && (
-          <span className="flex shrink-0 -space-x-1">
-            <span className="size-2.5 rounded-full ring-2 ring-white" style={{ background: PERSON.USER_A.bg }} />
-            <span className="size-2.5 rounded-full ring-2 ring-white" style={{ background: PERSON.USER_B.bg }} />
-          </span>
-        )}
+        {q ? <Logo q={q} /> : <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-[11px] font-bold text-zinc-600">{g.name.slice(0, 4)}</span>}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-zinc-900">
+          <p className="flex flex-wrap items-center gap-x-2 text-sm font-semibold text-zinc-900">
             {g.name}
-            {g.quantity !== undefined && <span className="ml-2 rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-zinc-600">{qty(g.quantity)}</span>}
+            {g.quantity !== undefined && <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-zinc-600">{qty(g.quantity)}</span>}
+            {shared ? (
+              <span className="flex -space-x-1">
+                <span className="size-2.5 rounded-full ring-2 ring-white" style={{ background: PERSON.USER_A.bg }} />
+                <span className="size-2.5 rounded-full ring-2 ring-white" style={{ background: PERSON.USER_B.bg }} />
+              </span>
+            ) : (
+              <span className="size-2.5 rounded-full" style={{ background: PERSON[g.positions[0].owner].bg }} />
+            )}
           </p>
           <p className="truncate text-xs text-zinc-500">
-            {[...new Set(g.positions.map((p) => p.institution))].join(", ")}
+            {q?.name ?? g.detail ?? ""}
             {couple && !shared ? ` · ${nameOf(g.positions[0].owner)}` : shared ? " · os dois" : ""}
-            {g.detail ? ` · ${g.detail}` : ""}
+            {q?.sector ? ` · ${q.sector}` : ""}
           </p>
         </div>
+        <Spark values={q?.closes} className="hidden sm:block" />
         <div className="text-right">
           <p className="text-sm font-semibold text-zinc-900">{money(g.balance)}</p>
-          {g.profit !== undefined && <p className={cn("text-xs", g.profit >= 0 ? "text-emerald-600" : "text-rose-600")}>{money(g.profit, undefined, { signed: true })}</p>}
+          {q && <p className={cn("text-xs font-semibold", tone(q.dayChangePct))}>{pct(q.dayChangePct)} hoje</p>}
         </div>
       </div>
-      <div className="mt-2 grid grid-cols-3 gap-2 pl-5">
+      <div className="mt-2 grid grid-cols-2 gap-2 pl-12 sm:grid-cols-4">
         {cell("Compramos por", g.paid)}
-        {cell("Vale hoje", g.balance)}
-        {cell("Preço de cada", g.unitPrice)}
+        {cell("Vale hoje (banco)", g.balance)}
+        {cell("Preço de cada (banco)", g.unitPrice)}
+        {cell("Preço na bolsa agora", q?.price)}
       </div>
+      {q && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 pl-12 text-[11px]">
+          {y !== undefined && y > 0 ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700"><Percent className="size-3" />{y.toFixed(1).replace(".", ",")}% em dividendos (12 meses)</span>
+          ) : y === 0 ? (
+            <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-zinc-500">sem dividendos nos últimos 12 meses</span>
+          ) : (
+            <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-zinc-500">dividendos não informados</span>
+          )}
+          {b !== undefined && (
+            <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold", b >= 15 ? "bg-rose-50 text-rose-700" : "bg-zinc-100 text-zinc-600")}>
+              {b >= 15 ? <TrendingDown className="size-3" /> : <TrendingUp className="size-3" />}
+              {b.toFixed(0)}% abaixo da máxima do ano
+            </span>
+          )}
+          {q.pe !== undefined && <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-zinc-600">P/L {q.pe.toFixed(1).replace(".", ",")}</span>}
+          {q.lastDividendAt && <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-zinc-600">último dividendo {q.lastDividendAt.split("-").reverse().join("/")}</span>}
+        </div>
+      )}
       {shared && (
-        <ul className="mt-2 space-y-1 pl-5">
+        <ul className="mt-2 space-y-1 pl-12">
           {g.positions.map((p) => (
             <li key={p.id} className="flex items-center gap-2 text-xs text-zinc-600">
               <span className="size-2 rounded-full" style={{ background: PERSON[p.owner].bg }} />

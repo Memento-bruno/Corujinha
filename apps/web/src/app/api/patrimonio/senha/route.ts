@@ -9,7 +9,7 @@ import { vaultStatus } from "@/lib/server/vault-http";
 export const dynamic = "force-dynamic";
 
 /**
- * Cria ou troca a senha da aba Saldos.
+ * Cria ou troca a senha da aba Ações.
  * - Sem senha ainda: qualquer um dos dois cria.
  * - Já existe: precisa da senha atual, OU de ter acabado de entrar com o Google ("esqueci a senha").
  * Trocar a senha derruba a aba destrancada nos outros aparelhos.

@@ -69,7 +69,7 @@ export async function getItem(itemId: string): Promise<PluggyItemInfo> {
   return get(`/items/${encodeURIComponent(itemId)}`);
 }
 
-/** Todas as contas da conexão (corrente, poupança e cartões), para a aba Saldos. Só leitura. */
+/** Todas as contas da conexão (corrente, poupança e cartões), para a aba Ações. Só leitura. */
 export async function getAllAccounts(itemId: string): Promise<PluggyAccount[]> {
   const r = await get<{ results: PluggyAccount[] }>("/accounts", { itemId });
   return r.results ?? [];

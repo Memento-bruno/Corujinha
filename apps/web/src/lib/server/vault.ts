@@ -7,7 +7,7 @@ import { env, isDemoMode } from "./env";
 import { BadRequestError } from "./errors";
 
 /**
- * Senha da aba Saldos (saldos, investimentos e cofrinhos).
+ * Senha da aba Ações (carteira de ações e mercado).
  *
  * - Uma senha só para o casal, criada por quem abrir a aba primeiro.
  * - Guardamos só o hash (scrypt com sal aleatório), num arquivo próprio do Drive, criptografado
@@ -69,7 +69,7 @@ function fingerprint(passwordHash: string): string {
 
 function signingKey(): Buffer {
   const base = env.authSecret ?? env.encryptionSecret ?? (isDemoMode() ? "corujinha-demo-cofre" : undefined);
-  if (!base) throw new Error("Configure AUTH_SECRET para usar a aba Saldos.");
+  if (!base) throw new Error("Configure AUTH_SECRET para usar a aba Ações.");
   return Buffer.from(hkdfSync("sha256", base, "corujinha-cofre", "cookie-v1", 32));
 }
 

@@ -16,7 +16,7 @@ export const FILES = {
   statement: (month: MonthKey) => `statements-${month}.json`,
   backupPrefix: "backup-",
   errorLog: "error-log.json",
-  /** Senha da aba Saldos (só o hash). Fica fora das cópias de segurança e nunca vai para o navegador. */
+  /** Senha da aba Ações (só o hash). Fica fora das cópias de segurança e nunca vai para o navegador. */
   vault: "cofre-senha.json",
 };
 
