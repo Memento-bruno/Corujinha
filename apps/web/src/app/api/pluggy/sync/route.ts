@@ -15,8 +15,10 @@ export async function POST(req: Request) {
     if (!isPluggyConfigured()) {
       throw new BadRequestError("Configure PLUGGY_CLIENT_ID e PLUGGY_CLIENT_SECRET no .env.local.");
     }
-    const body = z.object({ monthsBack: z.number().int().min(1).max(12).optional() }).parse(await req.json().catch(() => ({})));
+    const body = z
+      .object({ monthsBack: z.number().int().min(1).max(12).optional(), auto: z.boolean().optional() })
+      .parse(await req.json().catch(() => ({})));
     const db = await getDatabase();
-    return syncPluggy(db, body.monthsBack ?? 3);
+    return syncPluggy(db, body.monthsBack ?? 3, { auto: body.auto });
   });
 }
