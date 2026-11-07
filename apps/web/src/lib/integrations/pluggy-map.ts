@@ -14,7 +14,10 @@ export interface PluggyAccount {
   number?: string | null;
   name?: string | null;
   marketingName?: string | null;
-  creditData?: { brand?: string | null } | null;
+  balance?: number | null;
+  currencyCode?: string | null;
+  creditData?: { brand?: string | null; creditLimit?: number | null; availableCreditLimit?: number | null } | null;
+  bankData?: { automaticallyInvestedBalance?: number | null; closingBalance?: number | null } | null;
 }
 
 export interface PluggyTransaction {

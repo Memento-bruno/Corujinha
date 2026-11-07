@@ -1,6 +1,7 @@
 import "server-only";
 import { env } from "../server/env";
 import type { PluggyAccount, PluggyBill, PluggyTransaction } from "./pluggy-map";
+import type { PluggyInvestment } from "../domain/wealth";
 
 const BASE = "https://api.pluggy.ai";
 
@@ -56,8 +57,42 @@ async function get<T>(path: string, params: Record<string, string | undefined> =
   return (await res.json()) as T;
 }
 
-export async function getItem(itemId: string): Promise<{ id: string; status?: string; consentExpiresAt?: string | null }> {
+export interface PluggyItemInfo {
+  id: string;
+  status?: string;
+  consentExpiresAt?: string | null;
+  lastUpdatedAt?: string | null;
+  connector?: { name?: string | null; primaryColor?: string | null } | null;
+}
+
+export async function getItem(itemId: string): Promise<PluggyItemInfo> {
   return get(`/items/${encodeURIComponent(itemId)}`);
+}
+
+/** Todas as contas da conexão (corrente, poupança e cartões), para a aba Saldos. Só leitura. */
+export async function getAllAccounts(itemId: string): Promise<PluggyAccount[]> {
+  const r = await get<{ results: PluggyAccount[] }>("/accounts", { itemId });
+  return r.results ?? [];
+}
+
+/**
+ * Investimentos da conexão (CDB, caixinhas, cofrinhos, fundos, Tesouro…). Só leitura.
+ * Banco que não informa investimentos (ou conexão sem esse produto) devolve lista vazia.
+ */
+export async function getInvestments(itemId: string): Promise<PluggyInvestment[]> {
+  const all: PluggyInvestment[] = [];
+  for (let page = 1; page <= 20; page++) {
+    let r: { results?: PluggyInvestment[]; totalPages?: number };
+    try {
+      r = await get("/investments", { itemId, page: String(page), pageSize: "500" });
+    } catch (e) {
+      if (e instanceof PluggyError && (e.status === 400 || e.status === 403 || e.status === 404)) return all;
+      throw e;
+    }
+    all.push(...(r.results ?? []));
+    if (!r.totalPages || page >= r.totalPages) break;
+  }
+  return all;
 }
 
 export async function getCreditAccounts(itemId: string): Promise<PluggyAccount[]> {

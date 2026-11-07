@@ -15,6 +15,8 @@ export const FILES = {
   recurring: "recurring-debts.json",
   statement: (month: MonthKey) => `statements-${month}.json`,
   backupPrefix: "backup-",
+  /** Senha da aba Saldos (só o hash). Fica fora das cópias de segurança e nunca vai para o navegador. */
+  vault: "cofre-senha.json",
 };
 
 /** Quantas cópias de segurança guardar (as mais antigas vão para a lixeira do Drive). */
@@ -122,6 +124,14 @@ export class DriveDatabaseService {
   async saveStatement(file: StatementFile, etag: string | null) {
     if (!isMonthKey(file.month)) throw new Error("Mês inválido");
     return this.writeJson(FILES.statement(file.month), { ...file, updatedAt: new Date().toISOString() }, etag);
+  }
+
+  async getVault<T>(): Promise<Versioned<T | null>> {
+    return (await this.readJson<T>(FILES.vault)) ?? { data: null, etag: null };
+  }
+
+  async saveVault<T>(data: T, etag: string | null) {
+    return this.writeJson(FILES.vault, data, etag);
   }
 
   /** ETag atual de cada arquivo, numa só consulta (para os aparelhos verem o que mudou). */

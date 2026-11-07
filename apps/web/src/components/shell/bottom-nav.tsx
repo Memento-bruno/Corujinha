@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Handshake, Home, ReceiptText, Settings, Target } from "lucide-react";
+import { Handshake, Home, PiggyBank, ReceiptText, Settings, Target } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,7 @@ const ITEMS = [
   { href: "/faturas", label: "Faturas", icon: ReceiptText },
   { href: "/acerto", label: "Acerto", icon: Handshake },
   { href: "/metas", label: "Metas", icon: Target },
+  { href: "/saldos", label: "Saldos", icon: PiggyBank },
   { href: "/configuracoes", label: "Configurações", icon: Settings },
 ];
 
