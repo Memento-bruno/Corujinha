@@ -4,8 +4,9 @@ import { mapAccount, mapInvestment, type WealthSnapshot } from "../domain/wealth
 import { getAllAccounts, getInvestments, getItem, PluggyError } from "./pluggy-client";
 
 /**
- * Saldos de todas as conexões Open Finance: contas, cofrinhos/caixinhas, investimentos e
- * limites dos cartões. Só leitura e só na hora (nada é gravado no Drive).
+ * Aba Ações: as ações/FIIs/ETFs de todas as conexões Open Finance e o limite dos cartões.
+ * Só leitura e só na hora (nada é gravado no Drive). Contas e outros investimentos ficam de fora
+ * (Bruno, 2026-11-07: os saldos do banco não batiam; a aba é só de ações e mercado).
  */
 export async function fetchWealth(cfg: HouseholdConfig): Promise<WealthSnapshot> {
   const snap: WealthSnapshot = { fetchedAt: new Date().toISOString(), demo: false, institutions: [], items: [], cards: [] };
@@ -39,15 +40,17 @@ export async function fetchWealth(cfg: HouseholdConfig): Promise<WealthSnapshot>
       if (seen.has(`a:${acc.id}`)) continue;
       seen.add(`a:${acc.id}`);
       const m = mapAccount(acc, ctx);
-      snap.items.push(...m.items);
-      if (m.items.length || m.card) used.add(r.link.itemId);
-      if (m.card) snap.cards.push(m.card);
+      // Só o limite dos cartões; contas e poupança não entram na aba.
+      if (m.card) {
+        used.add(r.link.itemId);
+        snap.cards.push(m.card);
+      }
     }
     for (const inv of r.investments ?? []) {
       if (seen.has(`i:${inv.id}`)) continue;
       seen.add(`i:${inv.id}`);
       const item = mapInvestment(inv, ctx);
-      if (item) {
+      if (item && item.group === "ACOES") {
         used.add(r.link.itemId);
         snap.items.push(item);
       }

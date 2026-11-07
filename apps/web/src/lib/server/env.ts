@@ -76,6 +76,10 @@ export const env = {
   get cronSecret() {
     return v("CRON_SECRET");
   },
+  /** Token da brapi.dev (cotações da bolsa) para a aba Ações. Sem ele, a aba mostra só a carteira. */
+  get brapiToken() {
+    return v("BRAPI_TOKEN");
+  },
   get appUrl() {
     return v("AUTH_URL") ?? "http://localhost:3000";
   },

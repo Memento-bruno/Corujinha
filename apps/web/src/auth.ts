@@ -29,7 +29,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
     async jwt({ token, profile, account }) {
       if (profile?.email) token.userId = userIdForEmail(profile.email) ?? undefined;
-      // Hora do último login com o Google: "Esqueci a senha" da aba Saldos só vale logo depois dele.
+      // Hora do último login com o Google: "Esqueci a senha" da aba Ações só vale logo depois dele.
       if (account) token.signedInAt = Math.floor(Date.now() / 1000);
       return token;
     },

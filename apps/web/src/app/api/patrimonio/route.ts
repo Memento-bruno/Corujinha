@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { demoMarket } from "@/lib/domain/market-demo";
 import { demoWealth } from "@/lib/domain/wealth";
+import { fetchMarket } from "@/lib/integrations/market";
 import { fetchWealth } from "@/lib/integrations/pluggy-wealth";
 import { getDatabase } from "@/lib/server/database";
 import { isPluggyConfigured } from "@/lib/server/env";
@@ -11,15 +13,20 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
-/** Saldos, cofrinhos e investimentos (só com a aba destrancada). Busca na hora; nada é gravado. */
+/** Ações da carteira + mercado (só com a aba destrancada). Busca na hora; nada é gravado. */
 export async function GET() {
   const viewer = await requireViewer().catch(() => null);
   if (!viewer) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   const { status } = await vaultStatus(viewer);
   if (!status.unlockedUntil) return NextResponse.json({ error: "Aba trancada", code: "LOCKED", status }, { status: 403 });
   return handle(async () => {
-    if (!isPluggyConfigured()) return demoWealth();
+    if (!isPluggyConfigured()) {
+      const portfolio = demoWealth();
+      return { ...portfolio, market: demoMarket() };
+    }
     const cfg = (await (await getDatabase()).getConfig()).data;
-    return fetchWealth(cfg);
+    const portfolio = await fetchWealth(cfg);
+    const market = await fetchMarket(portfolio.items.map((i) => i.ticker ?? i.name));
+    return { ...portfolio, market };
   });
 }

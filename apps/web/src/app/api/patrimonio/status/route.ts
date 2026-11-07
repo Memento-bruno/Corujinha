@@ -4,7 +4,7 @@ import { vaultStatus } from "@/lib/server/vault-http";
 
 export const dynamic = "force-dynamic";
 
-/** Situação da aba Saldos: tem senha? está destrancada? está travada? */
+/** Situação da aba Ações: tem senha? está destrancada? está travada? */
 export async function GET() {
   return handle(async () => (await vaultStatus(await requireViewer())).status);
 }

@@ -8,7 +8,7 @@ import { vaultStatus } from "@/lib/server/vault-http";
 
 export const dynamic = "force-dynamic";
 
-/** Entra na aba Saldos com a senha. Certa: cookie de 10 minutos. Errada 5 vezes: trava 15 minutos. */
+/** Entra na aba Ações com a senha. Certa: cookie de 10 minutos. Errada 5 vezes: trava 15 minutos. */
 export async function POST(req: Request) {
   return handle(async () => {
     const viewer = await requireViewer();

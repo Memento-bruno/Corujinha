@@ -5,7 +5,7 @@ import { COOKIE, COOKIE_PATH } from "@/lib/server/vault";
 
 export const dynamic = "force-dynamic";
 
-/** Tranca a aba Saldos neste aparelho. */
+/** Tranca a aba Ações neste aparelho. */
 export async function POST() {
   return handle(async () => {
     await requireViewer();
