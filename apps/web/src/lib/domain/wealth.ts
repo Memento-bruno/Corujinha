@@ -22,6 +22,10 @@ export interface PluggyInvestment {
   rateType?: string | null;
   fixedAnnualRate?: number | null;
   currencyCode?: string | null;
+  /** Ações/FIIs/ETFs: quantidade de papéis e preço de cada um. */
+  quantity?: number | null;
+  value?: number | null;
+  amountOriginal?: number | null;
 }
 
 export type WealthGroup = "CONTA" | "COFRINHO" | "RENDA_FIXA" | "FUNDOS" | "ACOES" | "PREVIDENCIA" | "OUTROS";
@@ -37,6 +41,8 @@ export const GROUP_LABEL: Record<WealthGroup, string> = {
 };
 
 export const GROUP_ORDER: WealthGroup[] = ["CONTA", "COFRINHO", "RENDA_FIXA", "FUNDOS", "ACOES", "PREVIDENCIA", "OUTROS"];
+/** Grupos que aparecem sempre, mesmo vazios (o casal vê de cara onde ainda não tem nada). */
+export const GROUPS_ALWAYS: WealthGroup[] = ["CONTA", "COFRINHO", "RENDA_FIXA", "ACOES"];
 
 export interface WealthItem {
   id: string;
@@ -50,6 +56,11 @@ export interface WealthItem {
   balance: Cents;
   /** Rendimento informado pelo banco (só investimentos). */
   profit?: Cents;
+  /** Código de negociação (PETR4, HGLG11…), só ações/FIIs/ETFs. */
+  ticker?: string;
+  /** Quantidade de papéis e preço de cada um (centavos), só ações/FIIs/ETFs. */
+  quantity?: number;
+  unitPrice?: Cents;
 }
 
 export interface WealthCard {
@@ -137,6 +148,27 @@ export function mapInvestment(inv: PluggyInvestment, ctx: { itemId: string; owne
   const balance = cents(inv.balance ?? inv.amount);
   if (balance <= 0) return null;
   const sub = SUBTYPE_LABEL[(inv.subtype ?? "").toUpperCase()];
+  const group = investmentGroup(inv);
+  if (group === "ACOES") {
+    const ticker = (inv.code ?? "").trim().toUpperCase() || undefined;
+    const quantity = typeof inv.quantity === "number" && inv.quantity > 0 ? inv.quantity : undefined;
+    const unitPrice = typeof inv.value === "number" && inv.value > 0 ? cents(inv.value) : quantity ? Math.round(balance / quantity) : undefined;
+    const paid = typeof inv.amountOriginal === "number" && inv.amountOriginal > 0 ? cents(inv.amountOriginal) : undefined;
+    return {
+      id: `inv-${inv.id}`,
+      itemId: ctx.itemId,
+      owner: ctx.owner,
+      institution: ctx.institution,
+      name: ticker ?? ((inv.name ?? "").trim() || sub || "Ação"),
+      group,
+      detail: [sub, ticker && inv.name && inv.name.trim().toUpperCase() !== ticker ? inv.name.trim() : null].filter(Boolean).join(" · ") || undefined,
+      balance,
+      profit: typeof inv.amountProfit === "number" && inv.amountProfit !== 0 ? cents(inv.amountProfit) : paid ? balance - paid : undefined,
+      ticker,
+      quantity,
+      unitPrice,
+    };
+  }
   const detail = [sub, rateLabel(inv), dueLabel(inv.dueDate)].filter(Boolean).join(" · ") || undefined;
   return {
     id: `inv-${inv.id}`,
@@ -144,7 +176,7 @@ export function mapInvestment(inv: PluggyInvestment, ctx: { itemId: string; owne
     owner: ctx.owner,
     institution: ctx.institution,
     name: (inv.name ?? "").trim() || sub || "Investimento",
-    group: investmentGroup(inv),
+    group,
     detail,
     balance,
     profit: typeof inv.amountProfit === "number" && inv.amountProfit !== 0 ? cents(inv.amountProfit) : undefined,
@@ -239,7 +271,15 @@ export function fakeWealth(seed: number, s: WealthSnapshot): WealthSnapshot {
   const f = (key: string, v: Cents) => (v ? Math.max(1, Math.round(Math.abs(v) * itemFactor(seed, `w:${key}`))) * Math.sign(v) : v);
   return {
     ...s,
-    items: s.items.map((i) => ({ ...i, balance: f(i.id, i.balance), profit: i.profit === undefined ? undefined : f(`${i.id}:p`, i.profit) })),
+    items: s.items.map((i) => {
+      const balance = f(i.id, i.balance);
+      return {
+        ...i,
+        balance,
+        profit: i.profit === undefined ? undefined : f(`${i.id}:p`, i.profit),
+        unitPrice: i.unitPrice === undefined ? undefined : i.quantity ? Math.max(1, Math.round(balance / i.quantity)) : f(`${i.id}:u`, i.unitPrice),
+      };
+    }),
     cards: s.cards.map((c) => {
       const limit = f(c.id, c.limit);
       return { ...c, limit, available: Math.min(limit, Math.round(c.available * (limit / Math.max(1, c.limit)))) };
@@ -280,6 +320,9 @@ export function demoWealth(now = new Date()): WealthSnapshot {
       it("d7", "USER_B", "XP", "CDB Pré 2028", "RENDA_FIXA", 1_000_000, "CDB · 120% do CDI · vence 03/2028", 84_210),
       it("d8", "USER_B", "XP", "Tesouro Selic 2029", "RENDA_FIXA", 560_000, "Tesouro Direto · vence 03/2029", 31_100),
       it("d9", "USER_B", "XP", "Trend DI", "FUNDOS", 215_000, undefined, 4_310),
+      { ...it("d10", "USER_A", "XP", "PETR4", "ACOES", 365_000, "Ação · Petrobras PN", 21_500), ticker: "PETR4", quantity: 100, unitPrice: 3_650 },
+      { ...it("d11", "USER_A", "XP", "HGLG11", "ACOES", 318_000, "Fundo imobiliário · CSHG Logística", -4_200), ticker: "HGLG11", quantity: 20, unitPrice: 15_900 },
+      { ...it("d12", "USER_B", "XP", "IVVB11", "ACOES", 147_000, "ETF · iShares S&P 500", 12_300), ticker: "IVVB11", quantity: 5, unitPrice: 29_400 },
     ],
     cards: [
       { id: "dc1", owner: "USER_A", institution: "Nubank", name: "Nubank •8812", limit: 1_200_000, available: 730_000 },

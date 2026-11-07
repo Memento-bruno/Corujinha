@@ -1,12 +1,12 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, CreditCard, Eye, EyeOff, KeyRound, Landmark, Loader2, Lock, LockOpen, PiggyBank, RefreshCw, TrendingUp, Wallet } from "lucide-react";
+import { AlertTriangle, CandlestickChart, CreditCard, Eye, EyeOff, KeyRound, Landmark, Loader2, Lock, LockOpen, PiggyBank, RefreshCw, TrendingUp, Wallet } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDerived, useFmt } from "@/lib/client/derived";
 import { api, useStore } from "@/lib/client/store";
 import type { UserId } from "@/lib/domain/types";
-import { fakeWealth, GROUP_LABEL, GROUP_ORDER, wealthTotals, type WealthGroup, type WealthItem, type WealthSnapshot } from "@/lib/domain/wealth";
+import { fakeWealth, GROUP_LABEL, GROUP_ORDER, GROUPS_ALWAYS, wealthTotals, type WealthGroup, type WealthItem, type WealthSnapshot } from "@/lib/domain/wealth";
 import { cn } from "@/lib/utils";
 import { PERSON } from "../home/colors";
 import { Card, CardHeader } from "../ui/card";
@@ -25,9 +25,16 @@ const GROUP_ICON: Record<WealthGroup, React.ReactNode> = {
   COFRINHO: <PiggyBank />,
   RENDA_FIXA: <Landmark />,
   FUNDOS: <TrendingUp />,
-  ACOES: <TrendingUp />,
+  ACOES: <CandlestickChart />,
   PREVIDENCIA: <Landmark />,
   OUTROS: <Wallet />,
+};
+
+const EMPTY: Partial<Record<WealthGroup, string>> = {
+  CONTA: "Nenhuma conta corrente ou poupança nas conexões.",
+  COFRINHO: "Nenhum cofrinho ou caixinha encontrado nas conexões.",
+  RENDA_FIXA: "Nenhum CDB, Tesouro ou outro título de renda fixa nas conexões.",
+  ACOES: "Nenhuma ação, FII ou ETF nas conexões. Se a corretora não enviar pelo Open Finance, eles não aparecem aqui.",
 };
 
 const pillBtn =
@@ -329,7 +336,9 @@ function Wealth({ data: raw, onToast }: { data: WealthSnapshot; onLock: () => vo
   const invested = totals.total - totals.byGroup.CONTA;
   const profit = items.reduce((s, i) => s + (i.profit ?? 0), 0);
   const withErrors = data.institutions.filter((i) => i.error);
-  const groups = GROUP_ORDER.map((g) => ({ g, list: items.filter((i) => i.group === g).sort((a, b) => b.balance - a.balance) })).filter((x) => x.list.length);
+  const groups = GROUP_ORDER.map((g) => ({ g, list: items.filter((i) => i.group === g).sort((a, b) => b.balance - a.balance) })).filter(
+    (x) => x.list.length || GROUPS_ALWAYS.includes(x.g),
+  );
   const updated = data.institutions.map((i) => i.updatedAt).filter(Boolean).sort()[0];
 
   useEffect(() => {
@@ -431,14 +440,18 @@ function Wealth({ data: raw, onToast }: { data: WealthSnapshot; onLock: () => vo
               <CardHeader
                 icon={<IconBox>{GROUP_ICON[g]}</IconBox>}
                 title={GROUP_LABEL[g]}
-                subtitle={`${list.length} ${list.length === 1 ? "item" : "itens"}`}
-                action={<span className="text-sm font-bold text-zinc-900">{fmt.money(totals.byGroup[g])}</span>}
+                subtitle={list.length ? `${list.length} ${list.length === 1 ? "item" : "itens"}` : "Nada por enquanto"}
+                action={list.length ? <span className="text-sm font-bold text-zinc-900">{fmt.money(totals.byGroup[g])}</span> : undefined}
               />
-              <ul className="divide-y divide-zinc-100">
-                {list.map((i) => (
-                  <Row key={i.id} item={i} money={fmt.money} showOwner={view === "COUPLE"} ownerName={first(i.owner)} />
-                ))}
-              </ul>
+              {list.length ? (
+                <ul className="divide-y divide-zinc-100">
+                  {list.map((i) => (
+                    <Row key={i.id} item={i} money={fmt.money} privacy={fmt.privacy} showOwner={view === "COUPLE"} ownerName={first(i.owner)} />
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-zinc-500">{EMPTY[g]}</p>
+              )}
             </Card>
           </motion.div>
         ))}
@@ -498,12 +511,32 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: str
   );
 }
 
-function Row({ item, money, showOwner, ownerName }: { item: WealthItem; money: (c: number, b?: number, o?: { signed?: boolean }) => string; showOwner: boolean; ownerName: string }) {
+function Row({
+  item,
+  money,
+  privacy,
+  showOwner,
+  ownerName,
+}: {
+  item: WealthItem;
+  money: (c: number, b?: number, o?: { signed?: boolean }) => string;
+  privacy: boolean;
+  showOwner: boolean;
+  ownerName: string;
+}) {
+  // Ações: "100 un · R$ 36,50 cada" (quantidade sempre aparece; o preço some no modo esconder).
+  const position =
+    item.quantity !== undefined
+      ? `${item.quantity.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} un${item.unitPrice !== undefined && !privacy ? ` · ${money(item.unitPrice)} cada` : ""}`
+      : null;
   return (
     <li className="flex items-center gap-3 py-2.5">
       <span className="size-2.5 shrink-0 rounded-full" style={{ background: PERSON[item.owner].bg }} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-zinc-900">{item.name}</p>
+        <p className="truncate text-sm font-medium text-zinc-900">
+          {item.name}
+          {position && <span className="ml-2 rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-zinc-600">{position}</span>}
+        </p>
         <p className="truncate text-xs text-zinc-500">
           {item.institution}
           {showOwner ? ` · ${ownerName}` : ""}

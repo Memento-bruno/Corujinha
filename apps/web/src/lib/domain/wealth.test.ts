@@ -38,6 +38,14 @@ describe("aba Saldos: contas e investimentos", () => {
     expect(mapInvestment({ id: "i3", name: "x", type: "FIXED_INCOME", balance: 0 }, ctx)).toBeNull();
   });
 
+  it("ação: código vira o nome, com quantidade, preço de cada e rendimento (preço médio quando o banco não manda o lucro)", () => {
+    const a = mapInvestment({ id: "s1", name: "PETROBRAS PN", code: "PETR4", type: "EQUITY", subtype: "STOCK", balance: 3650, quantity: 100, value: 36.5, amountOriginal: 3435 }, ctx);
+    expect(a).toMatchObject({ group: "ACOES", name: "PETR4", ticker: "PETR4", quantity: 100, unitPrice: 3650, balance: 365000, profit: 21500, detail: "Ação · PETROBRAS PN" });
+    const f = mapInvestment({ id: "s2", name: "HGLG11", code: "HGLG11", type: "EQUITY", subtype: "REAL_ESTATE_FUND", balance: 3180, quantity: 20 }, ctx);
+    expect(f).toMatchObject({ group: "ACOES", name: "HGLG11", unitPrice: 15900, detail: "Fundo imobiliário" });
+    expect(f?.profit).toBeUndefined();
+  });
+
   it("totais por grupo e por pessoa; valores fictícios mudam os números mas não os itens", () => {
     const demo = demoWealth();
     const t = wealthTotals(demo.items);
