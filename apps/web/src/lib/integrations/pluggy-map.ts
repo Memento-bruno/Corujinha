@@ -216,8 +216,13 @@ export function mapCardTransactions(
   const billMonth = new Map(bills.map((b) => [b.id, monthOfIso(b.dueDate)]));
   const closingByMonth = new Map(bills.map((b) => [monthOfIso(b.dueDate), (b.billClosingDate ?? "").slice(0, 10)]));
   const lastBill = [...billMonth.values()].sort().at(-1);
-  /** Faturas fechadas em que o banco já vinculou as compras (PicPay demora dias para vincular). */
-  const billsWithLinked = new Set(txs.map((t) => t.creditCardMetadata?.billId && billMonth.get(t.creditCardMetadata.billId)).filter(Boolean));
+  /**
+   * Faturas fechadas em que o banco já vinculou as compras (PicPay demora dias para vincular).
+   * Só compra conta: o pagamento da fatura chega vinculado antes das compras.
+   */
+  const billsWithLinked = new Set(
+    txs.filter((t) => !isCardPayment(t)).map((t) => t.creditCardMetadata?.billId && billMonth.get(t.creditCardMetadata.billId)).filter(Boolean),
+  );
   const openMonth = lastBill ? addMonths(lastBill, 1) : undefined;
   /**
    * Mês de uma compra sem fatura vinculada, pela previsão do banco:

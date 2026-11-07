@@ -395,6 +395,12 @@ describe("PicPay logo depois do fechamento (compras ainda sem fatura vinculada)"
     const out = mapCardTransactions(txs, card, bills, []);
     expect(out.get("2026-11")!.map((t) => t.externalId).sort()).toEqual(["pluggy:amz", "pluggy:l3", "pluggy:uber"]);
   });
+  it("o pagamento da fatura vinculado antes das compras não faz descartá-las", () => {
+    const pago = tx("pag", 562.8, { description: "Pagamento recebido", date: "2026-11-06T00:00:00Z", creditCardMetadata: { billId: "b11" } });
+    const out = mapCardTransactions([...txs, pago], card, bills, []);
+    expect(out.get("2026-11")!.map((t) => t.externalId).sort()).toEqual(["pluggy:amz", "pluggy:l3", "pluggy:uber"]);
+    expect(out.get("2026-12")!.map((t) => t.externalId)).toEqual(["pluggy:l3:p4"]);
+  });
   it("prevê as parcelas que faltam a partir dela, com a fatura aberta vazia", () => {
     const out = mapCardTransactions(txs, card, bills, []);
     expect(out.get("2026-12")!.map((t) => t.externalId)).toEqual(["pluggy:l3:p4"]);
