@@ -216,11 +216,15 @@ export function mapCardTransactions(
   const billMonth = new Map(bills.map((b) => [b.id, monthOfIso(b.dueDate)]));
   const closingByMonth = new Map(bills.map((b) => [monthOfIso(b.dueDate), (b.billClosingDate ?? "").slice(0, 10)]));
   const lastBill = [...billMonth.values()].sort().at(-1);
+  /** Faturas fechadas em que o banco já vinculou as compras (PicPay demora dias para vincular). */
+  const billsWithLinked = new Set(txs.map((t) => t.creditCardMetadata?.billId && billMonth.get(t.creditCardMetadata.billId)).filter(Boolean));
   const openMonth = lastBill ? addMonths(lastBill, 1) : undefined;
   /**
    * Mês de uma compra sem fatura vinculada, pela previsão do banco:
    * - previsão depois da fatura aberta: parcela futura que o banco já informa (Nubank) → mês previsto;
    * - previsão numa fatura fechada, com data até o fechamento dela: já está naquela fatura → ignora;
+   *   mas se o banco ainda não vinculou nenhuma compra a essa fatura (PicPay logo depois do fechamento),
+   *   a pendente é a compra dessa fatura → mês previsto;
    * - o resto é da fatura aberta.
    */
   const unlinkedMonth = (t: PluggyTransaction): MonthKey | null | undefined => {
@@ -228,7 +232,7 @@ export function mapCardTransactions(
     if (!openMonth || !forecast || !/^\d{4}-\d{2}$/.test(forecast)) return undefined;
     if (forecast > openMonth) return forecast;
     const closing = closingByMonth.get(forecast);
-    if (forecast <= lastBill! && closing && t.date.slice(0, 10) <= closing) return null;
+    if (forecast <= lastBill! && closing && t.date.slice(0, 10) <= closing) return billsWithLinked.has(forecast) ? null : forecast;
     return openMonth;
   };
   const raw: { tx: Transaction; billMonth?: MonthKey; linked: boolean }[] = [];
@@ -292,9 +296,9 @@ export function mapCardTransactions(
   // lançam no fechamento. Nesse caso, as parcelas que faltam são previstas a partir da última fatura fechada.
   const inOpen = placed.filter((d) => d.month === openMonth);
   // Banco que nunca manda parcela fora de fatura fechada (XP) só lança as parcelas no fechamento.
-  // Vale também com a fatura aberta vazia, logo depois do fechamento.
-  const neverUnlinkedInstallments = !raw.some((r) => !r.linked && r.tx.installment);
-  const openWithoutInstallments = !inOpen.some((d) => d.tx.installment) && (inOpen.length > 0 || neverUnlinkedInstallments);
+  // Vale também com a fatura aberta vazia, logo depois do fechamento (XP, PicPay): sem nada na
+  // aberta, as parcelas que faltam saem da última fatura fechada.
+  const openWithoutInstallments = !inOpen.some((d) => d.tx.installment);
   const latest = openWithoutInstallments && lastBill ? lastBill : (openMonth ?? placed.map((d) => d.month).sort().at(-1));
   for (const list of groups.values()) {
     const top = Math.max(...list.map((d) => d.tx.installment!.current));
@@ -377,7 +381,8 @@ export function reconcile(
       continue;
     }
     const fresh = byExt.get(t.externalId);
-    if (!fresh) {
+    // Sem a compra no banco, ou repetida (a mesma conta conectada duas vezes gravou em dobro).
+    if (!fresh || seen.has(t.externalId)) {
       removed++;
       continue;
     }
@@ -398,7 +403,8 @@ export function reconcile(
   }
   const known = new Set(existing.map((t) => t.externalId).filter(Boolean));
   const gone = existing.filter((t) => t.source === "pluggy" && syncedCardIds.has(t.cardId) && !byExt.has(t.externalId));
-  const fresh = incoming
+  // byExt guarda uma de cada: a mesma compra vinda duas vezes entra uma vez só.
+  const fresh = [...byExt.values()]
     .filter((t) => !seen.has(t.externalId) && !known.has(t.externalId))
     .map((t) => inheritEdits(t, gone));
   return {

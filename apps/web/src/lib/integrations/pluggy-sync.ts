@@ -50,10 +50,14 @@ export async function syncPluggy(db: DriveDatabaseService, monthsBack = 3): Prom
   /** Cartões virtuais já salvos que ganharam o vínculo com o cartão principal (id → principal). */
   const linkedCards = new Map<string, string>();
   const syncedCardIds = new Set<string>();
+  const seenAccounts = new Set<string>();
   for (const item of items) {
     try {
       const accounts = await getCreditAccounts(item.itemId);
       for (const account of accounts) {
+        // A mesma conta conectada duas vezes (ex.: PicPay reconectado sem remover o antigo): lê uma vez só.
+        if (seenAccounts.has(account.id)) continue;
+        seenAccounts.add(account.id);
         summary.accounts++;
         const resolver = cardResolver(account, item.owner, cfg.cards);
         const [txs, bills] = await Promise.all([getTransactions(account.id, from), getBills(account.id)]);
