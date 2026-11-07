@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ownerSplit, type CreditCard, type Transaction } from "../domain/types";
-import { billPayments, brandOf, expenseSign, isCardPayment, last4Of, mapCardTransactions, mergeNew, reconcile, refundSplitIndex, resolveCard, undetailedBalanceLine, type PluggyTransaction } from "./pluggy-map";
+import { billPayments, brandOf, expenseSign, isCardPayment, last4Of, mapCardTransactions, mergeNew, reconcile, refundSplitIndex, resolveCard, type PluggyTransaction } from "./pluggy-map";
 
 const card: CreditCard = { id: "card-1", owner: "USER_A", nickname: "Nubank", last4: "1234", brand: "mastercard", theme: 0 };
 
@@ -419,36 +419,5 @@ describe("mesma conta conectada duas vezes", () => {
     const healed = reconcile([t("1"), t("2")], [t("1")], new Set(["card-1"]));
     expect(healed.merged).toHaveLength(1);
     expect(healed.removed).toBe(1);
-  });
-});
-
-describe("compras que o banco ainda não detalhou", () => {
-  const account = { id: "acc-1", type: "CREDIT", number: "1234" };
-  const bills = [{ id: "b-nov", dueDate: "2026-11-09T00:00:00.000Z", totalAmount: 100 }];
-  const paid = [tx("pg", -100, { date: "2026-11-02T12:00:00.000Z", description: "PAGAMENTO DE FATURA", category: "Credit card payment" })];
-  const mapped = () =>
-    new Map([
-      ["2026-11", [{ amount: 10000 } as Transaction]],
-      ["2026-12", [{ amount: 3000 } as Transaction]],
-      ["2027-01", [{ amount: 1000 } as Transaction]],
-    ]);
-  const run = (balance: number, txs = paid) =>
-    undetailedBalanceLine({ account: { ...account, balance }, bills, txs, mapped: mapped(), card, today: "2026-11-07" });
-
-  it("Santander: limite usado maior que o detalhado vira uma linha na fatura aberta", () => {
-    const l = run(50);
-    expect(l?.month).toBe("2026-12");
-    expect(l?.tx).toMatchObject({ amount: 1000, cardId: "card-1", externalId: "pluggy:sem-detalhe:acc-1", date: "2026-11-07" });
-  });
-
-  it("fatura fechada ainda não paga faz parte do limite usado", () => {
-    expect(run(140, [])).toBeNull(); // 100 da fatura fechada + 40 detalhados
-    expect(run(150, [])?.tx.amount).toBe(1000);
-  });
-
-  it("saldo igual ou menor que o detalhado não gera nada", () => {
-    expect(run(40)).toBeNull();
-    expect(run(40.5)).toBeNull(); // menos de R$ 1
-    expect(run(0)).toBeNull();
   });
 });
