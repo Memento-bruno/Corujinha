@@ -1,15 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { demoWealth, fakeWealth, investmentGroup, mapAccount, mapInvestment, wealthTotals } from "./wealth";
+import { demoWealth, fakeWealth, groupStocks, investmentGroup, mapAccount, mapInvestment, wealthTotals } from "./wealth";
 
 const ctx = { itemId: "item-1", owner: "USER_A" as const, institution: "Nubank" };
 
 describe("aba Saldos: contas e investimentos", () => {
   it("conta corrente vira item em Contas; dinheiro guardado automático vira cofrinho", () => {
     const r = mapAccount({ id: "a1", type: "BANK", subtype: "CHECKING_ACCOUNT", number: "12345-6", balance: 1843.5, bankData: { automaticallyInvestedBalance: 500 } }, ctx);
-    expect(r.items.map((i) => [i.group, i.balance])).toEqual([
-      ["CONTA", 184350],
-      ["COFRINHO", 50000],
-    ]);
+    // O "guardado automático" da conta não entra na soma (seria contado de novo pelas caixinhas).
+    expect(r.items.map((i) => [i.group, i.balance])).toEqual([["CONTA", 184350]]);
     expect(r.items[0].detail).toBe("final 3456");
     expect(r.card).toBeUndefined();
   });
@@ -38,12 +36,34 @@ describe("aba Saldos: contas e investimentos", () => {
     expect(mapInvestment({ id: "i3", name: "x", type: "FIXED_INCOME", balance: 0 }, ctx)).toBeNull();
   });
 
-  it("ação: código vira o nome, com quantidade, preço de cada e rendimento (preço médio quando o banco não manda o lucro)", () => {
-    const a = mapInvestment({ id: "s1", name: "PETROBRAS PN", code: "PETR4", type: "EQUITY", subtype: "STOCK", balance: 3650, quantity: 100, value: 36.5, amountOriginal: 3435 }, ctx);
-    expect(a).toMatchObject({ group: "ACOES", name: "PETR4", ticker: "PETR4", quantity: 100, unitPrice: 3650, balance: 365000, profit: 21500, detail: "Ação · PETROBRAS PN" });
+  it("ação: só o que o banco mandou (quantidade, preço, quanto pagou); nada é calculado", () => {
+    const a = mapInvestment({ id: "s1", name: "PETROBRAS PN", code: "PETR4", type: "EQUITY", subtype: "STOCK", balance: 3650, quantity: 100, value: 36.5, amountOriginal: 3435, amountProfit: 215 }, ctx);
+    expect(a).toMatchObject({ group: "ACOES", name: "PETR4", ticker: "PETR4", quantity: 100, unitPrice: 3650, paid: 343500, balance: 365000, profit: 21500, detail: "Ação · PETROBRAS PN" });
     const f = mapInvestment({ id: "s2", name: "HGLG11", code: "HGLG11", type: "EQUITY", subtype: "REAL_ESTATE_FUND", balance: 3180, quantity: 20 }, ctx);
-    expect(f).toMatchObject({ group: "ACOES", name: "HGLG11", unitPrice: 15900, detail: "Fundo imobiliário" });
+    expect(f).toMatchObject({ group: "ACOES", name: "HGLG11", detail: "Fundo imobiliário" });
+    expect(f?.unitPrice).toBeUndefined();
+    expect(f?.paid).toBeUndefined();
     expect(f?.profit).toBeUndefined();
+  });
+
+  it("saldo bruto é o principal; o líquido aparece à parte quando o banco manda diferente", () => {
+    const i = mapInvestment({ id: "n1", name: "CDB", type: "FIXED_INCOME", subtype: "CDB", balance: 1000, amount: 980 }, ctx);
+    expect(i).toMatchObject({ balance: 100000, net: 98000 });
+    expect(mapInvestment({ id: "n2", name: "CDB", type: "FIXED_INCOME", balance: 1000, amount: 1000 }, ctx)?.net).toBeUndefined();
+  });
+
+  it("a mesma ação dos dois vira uma linha só, com a parte de cada um", () => {
+    const b = { ...ctx, owner: "USER_B" as const };
+    const a1 = mapInvestment({ id: "p1", code: "PETR4", name: "PETROBRAS PN", type: "EQUITY", subtype: "STOCK", balance: 3650, quantity: 100, value: 36.5, amountOriginal: 3435 }, ctx)!;
+    const a2 = mapInvestment({ id: "p2", code: "PETR4", name: "PETROBRAS PN", type: "EQUITY", subtype: "STOCK", balance: 1825, quantity: 50, value: 36.5, amountOriginal: 1763 }, b)!;
+    const h = mapInvestment({ id: "p3", code: "HGLG11", name: "HGLG11", type: "EQUITY", subtype: "REAL_ESTATE_FUND", balance: 3180, quantity: 20 }, ctx)!;
+    const groups = groupStocks([a1, a2, h]);
+    expect(groups.map((g) => g.name)).toEqual(["PETR4", "HGLG11"]);
+    expect(groups[0]).toMatchObject({ balance: 547500, quantity: 150, unitPrice: 3650, paid: 519800 });
+    expect(groups[0].positions.map((p) => p.owner)).toEqual(["USER_A", "USER_B"]);
+    // Faltou o dado em uma das posições: o total não é inventado.
+    expect(groupStocks([a1, { ...a2, paid: undefined }])[0].paid).toBeUndefined();
+    expect(groups[1].unitPrice).toBeUndefined();
   });
 
   it("totais por grupo e por pessoa; valores fictícios mudam os números mas não os itens", () => {

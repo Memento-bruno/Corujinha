@@ -1,12 +1,12 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, CandlestickChart, CreditCard, Eye, EyeOff, KeyRound, Landmark, Loader2, Lock, LockOpen, PiggyBank, RefreshCw, TrendingUp, Wallet } from "lucide-react";
+import { AlertTriangle, CandlestickChart, CreditCard, Download, Eye, EyeOff, KeyRound, Landmark, Loader2, Lock, LockOpen, PiggyBank, RefreshCw, TrendingUp, Wallet } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDerived, useFmt } from "@/lib/client/derived";
 import { api, useStore } from "@/lib/client/store";
-import type { UserId } from "@/lib/domain/types";
-import { fakeWealth, GROUP_LABEL, GROUP_ORDER, GROUPS_ALWAYS, wealthTotals, type WealthGroup, type WealthItem, type WealthSnapshot } from "@/lib/domain/wealth";
+import type { Cents, UserId } from "@/lib/domain/types";
+import { fakeWealth, GROUP_LABEL, GROUP_ORDER, GROUPS_ALWAYS, groupStocks, wealthTotals, type StockGroup, type WealthGroup, type WealthItem, type WealthSnapshot } from "@/lib/domain/wealth";
 import { cn } from "@/lib/utils";
 import { PERSON } from "../home/colors";
 import { Card, CardHeader } from "../ui/card";
@@ -154,6 +154,10 @@ export function SaldosView() {
             {loading ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
             Atualizar
           </button>
+          <a className={pillBtn} href="/api/patrimonio/exportar" title="Baixa o que o banco enviou, para conferir os valores">
+            <Download className="size-4" />
+            Conferir
+          </a>
           <button type="button" className={pillBtn} onClick={() => void lock()}>
             <Lock className="size-4" />
             Trancar
@@ -440,10 +444,19 @@ function Wealth({ data: raw, onToast }: { data: WealthSnapshot; onLock: () => vo
               <CardHeader
                 icon={<IconBox>{GROUP_ICON[g]}</IconBox>}
                 title={GROUP_LABEL[g]}
-                subtitle={list.length ? `${list.length} ${list.length === 1 ? "item" : "itens"}` : "Nada por enquanto"}
+                subtitle={(() => {
+                  const n = g === "ACOES" ? groupStocks(list).length : list.length;
+                  return n ? `${n} ${n === 1 ? "item" : "itens"}` : "Nada por enquanto";
+                })()}
                 action={list.length ? <span className="text-sm font-bold text-zinc-900">{fmt.money(totals.byGroup[g])}</span> : undefined}
               />
-              {list.length ? (
+              {list.length && g === "ACOES" ? (
+                <ul className="divide-y divide-zinc-100">
+                  {groupStocks(list).map((sg) => (
+                    <StockRow key={sg.key} group={sg} money={fmt.money} privacy={fmt.privacy} couple={view === "COUPLE"} nameOf={first} />
+                  ))}
+                </ul>
+              ) : list.length ? (
                 <ul className="divide-y divide-zinc-100">
                   {list.map((i) => (
                     <Row key={i.id} item={i} money={fmt.money} privacy={fmt.privacy} showOwner={view === "COUPLE"} ownerName={first(i.owner)} />
@@ -524,19 +537,11 @@ function Row({
   showOwner: boolean;
   ownerName: string;
 }) {
-  // Ações: "100 un · R$ 36,50 cada" (quantidade sempre aparece; o preço some no modo esconder).
-  const position =
-    item.quantity !== undefined
-      ? `${item.quantity.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} un${item.unitPrice !== undefined && !privacy ? ` · ${money(item.unitPrice)} cada` : ""}`
-      : null;
   return (
     <li className="flex items-center gap-3 py-2.5">
       <span className="size-2.5 shrink-0 rounded-full" style={{ background: PERSON[item.owner].bg }} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-zinc-900">
-          {item.name}
-          {position && <span className="ml-2 rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-zinc-600">{position}</span>}
-        </p>
+        <p className="truncate text-sm font-medium text-zinc-900">{item.name}</p>
         <p className="truncate text-xs text-zinc-500">
           {item.institution}
           {showOwner ? ` · ${ownerName}` : ""}
@@ -546,7 +551,87 @@ function Row({
       <div className="text-right">
         <p className="text-sm font-semibold text-zinc-900">{money(item.balance)}</p>
         {item.profit !== undefined && <p className={cn("text-xs", item.profit >= 0 ? "text-emerald-600" : "text-rose-600")}>{money(item.profit, undefined, { signed: true })}</p>}
+        {item.net !== undefined && !privacy && <p className="text-[11px] text-zinc-400">líquido {money(item.net)}</p>}
       </div>
+    </li>
+  );
+}
+
+const qty = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} ${n === 1 ? "papel" : "papéis"}`;
+
+/**
+ * Uma ação/FII: total do casal, por quanto compramos e quanto está hoje, e a parte de cada um.
+ * Tudo vem do banco; o que ele não informou aparece como "não informado", nunca é calculado.
+ */
+function StockRow({
+  group: g,
+  money,
+  privacy,
+  couple,
+  nameOf,
+}: {
+  group: StockGroup;
+  money: (c: number, b?: number, o?: { signed?: boolean }) => string;
+  privacy: boolean;
+  couple: boolean;
+  nameOf: (u: UserId) => string;
+}) {
+  const owners = new Set(g.positions.map((p) => p.owner));
+  const shared = couple && owners.size > 1;
+  const cell = (label: string, v?: Cents, opts?: { signed?: boolean; tone?: string }) => (
+    <div className="rounded-xl bg-zinc-50 px-2.5 py-1.5">
+      <p className="text-[10px] text-zinc-500">{label}</p>
+      <p className={cn("text-xs font-semibold", v === undefined ? "text-zinc-400" : (opts?.tone ?? "text-zinc-900"))}>
+        {v === undefined ? "não informado" : privacy ? "•••" : money(v, undefined, opts?.signed ? { signed: true } : undefined)}
+      </p>
+    </div>
+  );
+  return (
+    <li className="py-3">
+      <div className="flex items-center gap-3">
+        {!shared && <span className="size-2.5 shrink-0 rounded-full" style={{ background: PERSON[g.positions[0].owner].bg }} />}
+        {shared && (
+          <span className="flex shrink-0 -space-x-1">
+            <span className="size-2.5 rounded-full ring-2 ring-white" style={{ background: PERSON.USER_A.bg }} />
+            <span className="size-2.5 rounded-full ring-2 ring-white" style={{ background: PERSON.USER_B.bg }} />
+          </span>
+        )}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium text-zinc-900">
+            {g.name}
+            {g.quantity !== undefined && <span className="ml-2 rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-zinc-600">{qty(g.quantity)}</span>}
+          </p>
+          <p className="truncate text-xs text-zinc-500">
+            {[...new Set(g.positions.map((p) => p.institution))].join(", ")}
+            {couple && !shared ? ` · ${nameOf(g.positions[0].owner)}` : shared ? " · os dois" : ""}
+            {g.detail ? ` · ${g.detail}` : ""}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="text-sm font-semibold text-zinc-900">{money(g.balance)}</p>
+          {g.profit !== undefined && <p className={cn("text-xs", g.profit >= 0 ? "text-emerald-600" : "text-rose-600")}>{money(g.profit, undefined, { signed: true })}</p>}
+        </div>
+      </div>
+      <div className="mt-2 grid grid-cols-3 gap-2 pl-5">
+        {cell("Compramos por", g.paid)}
+        {cell("Vale hoje", g.balance)}
+        {cell("Preço de cada", g.unitPrice)}
+      </div>
+      {shared && (
+        <ul className="mt-2 space-y-1 pl-5">
+          {g.positions.map((p) => (
+            <li key={p.id} className="flex items-center gap-2 text-xs text-zinc-600">
+              <span className="size-2 rounded-full" style={{ background: PERSON[p.owner].bg }} />
+              <span className="flex-1">
+                {nameOf(p.owner)}
+                {p.quantity !== undefined ? ` · ${qty(p.quantity)}` : ""}
+                {p.paid !== undefined && !privacy ? ` · comprou por ${money(p.paid)}` : ""}
+              </span>
+              <span className="font-semibold text-zinc-800">{money(p.balance)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </li>
   );
 }
