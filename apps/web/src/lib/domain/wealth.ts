@@ -56,11 +56,15 @@ export interface WealthItem {
   balance: Cents;
   /** Rendimento informado pelo banco (só investimentos). */
   profit?: Cents;
+  /** Valor líquido informado pelo banco quando é diferente do saldo bruto (centavos). */
+  net?: Cents;
   /** Código de negociação (PETR4, HGLG11…), só ações/FIIs/ETFs. */
   ticker?: string;
-  /** Quantidade de papéis e preço de cada um (centavos), só ações/FIIs/ETFs. */
+  /** Quantidade de papéis e preço atual de cada um (centavos), só se o banco informou. */
   quantity?: number;
   unitPrice?: Cents;
+  /** Quanto foi pago na compra (centavos), só se o banco informou. */
+  paid?: Cents;
 }
 
 export interface WealthCard {
@@ -145,14 +149,17 @@ function rateLabel(inv: PluggyInvestment): string | null {
 export function mapInvestment(inv: PluggyInvestment, ctx: { itemId: string; owner: UserId; institution: string }): WealthItem | null {
   if ((inv.status ?? "").toUpperCase() === "TOTAL_WITHDRAWAL") return null;
   if (inv.currencyCode && inv.currencyCode !== "BRL") return null;
+  // Só o que o banco mandou: nada é estimado. `balance` é o saldo bruto; `amount` o líquido (quando vem).
   const balance = cents(inv.balance ?? inv.amount);
   if (balance <= 0) return null;
+  const net = typeof inv.balance === "number" && typeof inv.amount === "number" && cents(inv.amount) !== balance ? cents(inv.amount) : undefined;
+  const profit = typeof inv.amountProfit === "number" && inv.amountProfit !== 0 ? cents(inv.amountProfit) : undefined;
   const sub = SUBTYPE_LABEL[(inv.subtype ?? "").toUpperCase()];
   const group = investmentGroup(inv);
   if (group === "ACOES") {
     const ticker = (inv.code ?? "").trim().toUpperCase() || undefined;
     const quantity = typeof inv.quantity === "number" && inv.quantity > 0 ? inv.quantity : undefined;
-    const unitPrice = typeof inv.value === "number" && inv.value > 0 ? cents(inv.value) : quantity ? Math.round(balance / quantity) : undefined;
+    const unitPrice = typeof inv.value === "number" && inv.value > 0 ? cents(inv.value) : undefined;
     const paid = typeof inv.amountOriginal === "number" && inv.amountOriginal > 0 ? cents(inv.amountOriginal) : undefined;
     return {
       id: `inv-${inv.id}`,
@@ -163,10 +170,12 @@ export function mapInvestment(inv: PluggyInvestment, ctx: { itemId: string; owne
       group,
       detail: [sub, ticker && inv.name && inv.name.trim().toUpperCase() !== ticker ? inv.name.trim() : null].filter(Boolean).join(" · ") || undefined,
       balance,
-      profit: typeof inv.amountProfit === "number" && inv.amountProfit !== 0 ? cents(inv.amountProfit) : paid ? balance - paid : undefined,
+      net,
+      profit,
       ticker,
       quantity,
       unitPrice,
+      paid,
     };
   }
   const detail = [sub, rateLabel(inv), dueLabel(inv.dueDate)].filter(Boolean).join(" · ") || undefined;
@@ -179,7 +188,8 @@ export function mapInvestment(inv: PluggyInvestment, ctx: { itemId: string; owne
     group,
     detail,
     balance,
-    profit: typeof inv.amountProfit === "number" && inv.amountProfit !== 0 ? cents(inv.amountProfit) : undefined,
+    net,
+    profit,
   };
 }
 
@@ -198,7 +208,11 @@ export interface RawAccount {
 
 const last4 = (n?: string | null) => (n ? n.replace(/\D/g, "").slice(-4) : "");
 
-/** Conta corrente/poupança vira um item; o dinheiro "guardado automaticamente" vira um cofrinho. */
+/**
+ * Conta corrente/poupança vira um item. O "dinheiro guardado automaticamente" que o banco informa
+ * na conta NÃO entra na soma (nos bancos digitais ele costuma ser as mesmas caixinhas que já vêm
+ * como investimento); fica só como informação no detalhe da conta.
+ */
 export function mapAccount(acc: RawAccount, ctx: { itemId: string; owner: UserId; institution: string }): { items: WealthItem[]; card?: WealthCard } {
   if (acc.currencyCode && acc.currencyCode !== "BRL") return { items: [] };
   const end = last4(acc.number);
@@ -231,19 +245,6 @@ export function mapAccount(acc: RawAccount, ctx: { itemId: string; owner: UserId
       balance: cents(acc.balance),
     },
   ];
-  const auto = cents(acc.bankData?.automaticallyInvestedBalance);
-  if (auto > 0) {
-    items.push({
-      id: `auto-${acc.id}`,
-      itemId: ctx.itemId,
-      owner: ctx.owner,
-      institution: ctx.institution,
-      name: "Dinheiro guardado",
-      group: "COFRINHO",
-      detail: "Rende automático na conta",
-      balance: auto,
-    });
-  }
   return { items };
 }
 
@@ -277,7 +278,9 @@ export function fakeWealth(seed: number, s: WealthSnapshot): WealthSnapshot {
         ...i,
         balance,
         profit: i.profit === undefined ? undefined : f(`${i.id}:p`, i.profit),
-        unitPrice: i.unitPrice === undefined ? undefined : i.quantity ? Math.max(1, Math.round(balance / i.quantity)) : f(`${i.id}:u`, i.unitPrice),
+        net: i.net === undefined ? undefined : f(`${i.id}:n`, i.net),
+        unitPrice: i.unitPrice === undefined ? undefined : f(`${i.id}:u`, i.unitPrice),
+        paid: i.paid === undefined ? undefined : f(`${i.id}:c`, i.paid),
       };
     }),
     cards: s.cards.map((c) => {
@@ -320,8 +323,9 @@ export function demoWealth(now = new Date()): WealthSnapshot {
       it("d7", "USER_B", "XP", "CDB Pré 2028", "RENDA_FIXA", 1_000_000, "CDB · 120% do CDI · vence 03/2028", 84_210),
       it("d8", "USER_B", "XP", "Tesouro Selic 2029", "RENDA_FIXA", 560_000, "Tesouro Direto · vence 03/2029", 31_100),
       it("d9", "USER_B", "XP", "Trend DI", "FUNDOS", 215_000, undefined, 4_310),
-      { ...it("d10", "USER_A", "XP", "PETR4", "ACOES", 365_000, "Ação · Petrobras PN", 21_500), ticker: "PETR4", quantity: 100, unitPrice: 3_650 },
-      { ...it("d11", "USER_A", "XP", "HGLG11", "ACOES", 318_000, "Fundo imobiliário · CSHG Logística", -4_200), ticker: "HGLG11", quantity: 20, unitPrice: 15_900 },
+      { ...it("d10", "USER_A", "XP", "PETR4", "ACOES", 365_000, "Ação · Petrobras PN", 21_500), ticker: "PETR4", quantity: 100, unitPrice: 3_650, paid: 343_500 },
+      { ...it("d13", "USER_B", "XP", "PETR4", "ACOES", 182_500, "Ação · Petrobras PN", 6_200), ticker: "PETR4", quantity: 50, unitPrice: 3_650, paid: 176_300 },
+      { ...it("d11", "USER_A", "XP", "HGLG11", "ACOES", 318_000, "Fundo imobiliário · CSHG Logística", -4_200), ticker: "HGLG11", quantity: 20, unitPrice: 15_900, paid: 322_200 },
       { ...it("d12", "USER_B", "XP", "IVVB11", "ACOES", 147_000, "ETF · iShares S&P 500", 12_300), ticker: "IVVB11", quantity: 5, unitPrice: 29_400 },
     ],
     cards: [
@@ -329,4 +333,51 @@ export function demoWealth(now = new Date()): WealthSnapshot {
       { id: "dc2", owner: "USER_B", institution: "PicPay", name: "PicPay •5058", limit: 600_000, available: 412_000 },
     ],
   };
+}
+
+/** Uma ação/FII vista pelo casal: as posições dos dois somadas, com a parte de cada um. */
+export interface StockGroup {
+  key: string;
+  name: string;
+  detail?: string;
+  balance: Cents;
+  /** Soma das quantidades, só se todas as posições informaram a quantidade. */
+  quantity?: number;
+  /** Preço atual de cada papel, só se o banco informou (igual para as duas posições). */
+  unitPrice?: Cents;
+  /** Quanto o casal pagou, só se o banco informou em TODAS as posições. */
+  paid?: Cents;
+  /** Rendimento informado pelo banco, só se veio em todas as posições. */
+  profit?: Cents;
+  positions: WealthItem[];
+}
+
+/** Agrupa as ações pelo código (ou pelo nome quando o banco não manda o código). */
+export function groupStocks(items: WealthItem[]): StockGroup[] {
+  const map = new Map<string, WealthItem[]>();
+  for (const i of items) {
+    const key = (i.ticker ?? i.name).toUpperCase();
+    map.set(key, [...(map.get(key) ?? []), i]);
+  }
+  const all = <T>(list: (T | undefined)[]): T[] | null => (list.every((x) => x !== undefined) ? (list as T[]) : null);
+  return [...map.entries()]
+    .map(([key, positions]) => {
+      const qty = all(positions.map((p) => p.quantity));
+      const prices = all(positions.map((p) => p.unitPrice));
+      const paid = all(positions.map((p) => p.paid));
+      const profit = all(positions.map((p) => p.profit));
+      return {
+        key,
+        name: positions[0].ticker ?? positions[0].name,
+        detail: positions.find((p) => p.detail)?.detail,
+        balance: positions.reduce((s, p) => s + p.balance, 0),
+        quantity: qty ? qty.reduce((s, q) => s + q, 0) : undefined,
+        // Preço de cada papel: só quando o banco informou para todas as posições e é o mesmo.
+        unitPrice: prices && prices.every((p) => p === prices[0]) ? prices[0] : undefined,
+        paid: paid ? paid.reduce((s, p) => s + p, 0) : undefined,
+        profit: profit ? profit.reduce((s, p) => s + p, 0) : undefined,
+        positions: [...positions].sort((a, b) => a.owner.localeCompare(b.owner)),
+      };
+    })
+    .sort((a, b) => b.balance - a.balance);
 }
