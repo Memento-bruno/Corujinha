@@ -12,9 +12,16 @@ const debt = (extra: Partial<RecurringDebt>): RecurringDebt => ({
 
 describe("fechamento por data", () => {
   it("trava compras até a data (inclusive)", () => {
-    expect(isLockedTx(tx("a", "2026-11-03"), "2026-12", C)).toBe(true);
-    expect(isLockedTx(tx("b", "2026-11-04"), "2026-12", C)).toBe(false);
-    expect(isLockedTx(tx("c", "2026-11-03"), "2026-12", undefined)).toBe(false);
+    expect(isLockedTx(tx("a", "2026-11-03"), "2026-11", C)).toBe(true);
+    expect(isLockedTx(tx("b", "2026-11-04"), "2026-11", C)).toBe(false);
+    expect(isLockedTx(tx("c", "2026-11-03"), "2026-11", undefined)).toBe(false);
+  });
+
+  it("compra antes da data que caiu numa fatura de mês depois da data continua contando", () => {
+    // Santander: compra de 31/10 já na fatura de dezembro (a de novembro fechou dia 30/10).
+    expect(isLockedTx(tx("a", "2026-10-31"), "2026-12", C)).toBe(false);
+    expect(isLockedTx(tx("p", "2026-10-31", { installment: { current: 1, total: 10 } }), "2026-12", C)).toBe(false);
+    expect(isLockedTx(tx("v", "2026-10-20"), "2026-11", C)).toBe(true);
   });
 
   it("parcela de compra antiga numa fatura depois do mês da data continua contando", () => {

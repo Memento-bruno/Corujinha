@@ -7,6 +7,8 @@
  *   (é como se o acerto até essa data já tivesse sido feito). Nada é apagado do Drive.
  * - Parcela: a data da compra é a da compra original. A parcela que cai numa fatura de um mês
  *   DEPOIS do mês da data é cobrança nova e continua contando.
+ * - Compra feita perto da data que já caiu numa fatura de um mês DEPOIS do mês da data (ex.: data
+ *   03/11, compra de 31/10 na fatura de dezembro) ainda não foi paga nem acertada: continua contando.
  * - Contas fora do cartão (boletos, contas fixas): valem as que vencem depois da data.
  */
 import { addMonths, monthDiff } from "./months";
@@ -19,7 +21,9 @@ export function cutoffMonth(c: ClosingCutoff): MonthKey {
 /** A compra (gravada na fatura de `billMonth`) ficou fechada? */
 export function isLockedTx(t: Pick<Transaction, "date" | "installment">, billMonth: MonthKey, c: ClosingCutoff | undefined): boolean {
   if (!c) return false;
-  if (t.installment && t.installment.current > 1) return billMonth <= cutoffMonth(c);
+  // Fatura de um mês depois do mês da data: ainda vai ser paga, nada dela foi acertado.
+  if (billMonth > cutoffMonth(c)) return false;
+  if (t.installment && t.installment.current > 1) return true;
   return t.date <= c.date;
 }
 
