@@ -355,54 +355,6 @@ export function mapCardTransactions(
   return out;
 }
 
-/**
- * O banco às vezes demora dias para detalhar as compras novas no Open Finance, mas o limite usado
- * (saldo da conta) já conta com elas. Conferido com dados reais: saldo = fatura fechada ainda não paga
- * + fatura aberta + parcelas futuras (Santander, Nubank e PicPay batem centavo por centavo).
- * O que passar disso entra na fatura aberta como uma linha só, que diminui conforme as compras chegam.
- * Saldo menor que o detalhado (banco que não conta assim) não gera nada.
- */
-export function undetailedBalanceLine(input: {
-  account: PluggyAccount;
-  bills: PluggyBill[];
-  txs: PluggyTransaction[];
-  mapped: Map<MonthKey, Transaction[]>;
-  card: CreditCard;
-  today: string;
-}): { month: MonthKey; tx: Transaction } | null {
-  const { account, bills, txs, mapped, card, today } = input;
-  if (typeof account.balance !== "number" || account.balance <= 0) return null;
-  const last = [...bills].sort((a, b) => a.dueDate.localeCompare(b.dueDate)).at(-1);
-  if (!last) return null;
-  const lastMonth = monthOfIso(last.dueDate);
-  const month = addMonths(lastMonth, 1);
-  let detailed = 0;
-  for (const [m, list] of mapped) if (m > lastMonth) for (const t of list) detailed += t.amount;
-  const total = Math.round((last.totalAmount ?? 0) * 100);
-  const p = billPayments(bills, txs).get(last.id);
-  const unpaid = p && p.status !== "paga" ? Math.max(0, total - p.paid) : 0;
-  const diff = Math.round(account.balance * 100) - detailed - unpaid;
-  // Menos de R$ 1: arredondamento, não compra.
-  if (diff < 100) return null;
-  return {
-    month,
-    tx: {
-      id: `plg-sem-detalhe-${account.id}`,
-      externalId: `pluggy:sem-detalhe:${account.id}`,
-      date: today,
-      description: "Compras que o banco ainda não detalhou",
-      merchantKey: `banco-sem-detalhe-${card.id}`.slice(0, 80),
-      amount: diff,
-      cardId: card.id,
-      paidBy: card.owner,
-      category: "outros",
-      tags: [],
-      split: card.defaultSplit ?? ownerSplit(card.owner),
-      source: "pluggy",
-    },
-  };
-}
-
 /** Junta as novas transações às existentes, sem duplicar e sem mexer nas que o casal já editou. */
 export function mergeNew(existing: Transaction[], incoming: Transaction[]): { merged: Transaction[]; added: number } {
   const known = new Set(existing.map((t) => t.externalId).filter(Boolean));

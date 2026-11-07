@@ -111,8 +111,7 @@ export function merchantList(cfg: HouseholdConfig): { key: string; rule: Merchan
  * (até 40 dias), para a primeira sincronização não encher a lista com meses antigos.
  */
 export function shouldReview(rules: MerchantRules | undefined, tx: Transaction, today = new Date()): boolean {
-  // Linhas que o app cria (ajuste da fatura, compras que o banco ainda não detalhou) não são compras a conferir.
-  if (tx.amount <= 0 || tx.merchantKey.startsWith("ajuste-fatura") || tx.merchantKey.startsWith("banco-sem-detalhe")) return false;
+  if (tx.amount <= 0 || tx.merchantKey === "ajuste-fatura") return false;
   if (tx.installment && tx.installment.current > 1) return false;
   if (tx.merchantKey && rules?.[tx.merchantKey]) return false;
   const age = (today.getTime() - Date.parse(tx.date)) / 86_400_000;
