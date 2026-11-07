@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CreditCard, Transaction } from "../domain/types";
+import { ownerSplit, type CreditCard, type Transaction } from "../domain/types";
 import { billPayments, brandOf, expenseSign, isCardPayment, last4Of, mapCardTransactions, mergeNew, reconcile, refundSplitIndex, resolveCard, type PluggyTransaction } from "./pluggy-map";
 
 const card: CreditCard = { id: "card-1", owner: "USER_A", nickname: "Nubank", last4: "1234", brand: "mastercard", theme: 0 };
@@ -374,5 +374,44 @@ describe("revisão de 05/11", () => {
     idx.add([buy]);
     expect(idx.apply({ ...buy, id: "2", amount: -5000, split: { type: "SHARED_DEFAULT" } }).split).toEqual({ type: "INDIVIDUAL_B" });
     expect(idx.apply({ ...buy, id: "3", amount: -5000, merchantKey: "outra", split: { type: "SHARED_DEFAULT" } }).split).toEqual({ type: "SHARED_DEFAULT" });
+  });
+});
+
+describe("PicPay logo depois do fechamento (compras ainda sem fatura vinculada)", () => {
+  // Fatura de nov fechou em 04/11; o PicPay ainda manda as compras dela como pendentes, sem billId.
+  const bills = [
+    { id: "b10", dueDate: "2026-10-10", billClosingDate: "2026-10-01", totalAmount: 92.81 },
+    { id: "b11", dueDate: "2026-11-10", billClosingDate: "2026-11-04", totalAmount: 608.8 },
+  ];
+  const livelo = (n: number, extra: Partial<PluggyTransaction> = {}) =>
+    tx(`l${n}`, 42.65, { description: `CLUBE LIVELO*CPARC0${n}/12`, date: `2026-${String(7 + n).padStart(2, "0")}-14T00:00:00Z`, ...extra });
+  const txs = [
+    livelo(2, { creditCardMetadata: { installmentNumber: 2, totalInstallments: 12, billId: "b10" } }),
+    livelo(3, { status: "PENDING", creditCardMetadata: { installmentNumber: 3, totalInstallments: 12, billForecastDate: "2026-11" } }),
+    tx("amz", 562.8, { description: "AMAZON BR", status: "PENDING", date: "2026-11-01T10:40:09Z", creditCardMetadata: { billForecastDate: "2026-11" } }),
+    tx("uber", 3.35, { description: "UBER TRIP", status: "PENDING", date: "2026-10-23T00:00:00Z", creditCardMetadata: { billForecastDate: "2026-11" } }),
+  ];
+  it("põe as pendentes na fatura fechada que ainda não tem compras vinculadas", () => {
+    const out = mapCardTransactions(txs, card, bills, []);
+    expect(out.get("2026-11")!.map((t) => t.externalId).sort()).toEqual(["pluggy:amz", "pluggy:l3", "pluggy:uber"]);
+  });
+  it("prevê as parcelas que faltam a partir dela, com a fatura aberta vazia", () => {
+    const out = mapCardTransactions(txs, card, bills, []);
+    expect(out.get("2026-12")!.map((t) => t.externalId)).toEqual(["pluggy:l3:p4"]);
+    expect(out.get("2027-08")!.map((t) => t.installment)).toEqual([{ current: 12, total: 12 }]);
+    expect(out.has("2027-09")).toBe(false);
+  });
+});
+
+describe("mesma conta conectada duas vezes", () => {
+  it("grava a compra uma vez só e desfaz o que já ficou em dobro", () => {
+    const t = (id: string): Transaction => ({
+      id, externalId: "pluggy:a", date: "2026-10-05", description: "LOJA", merchantKey: "loja", amount: 100,
+      cardId: "card-1", paidBy: "USER_A", category: "outros", tags: [], split: ownerSplit("USER_A"), source: "pluggy",
+    });
+    expect(reconcile([], [t("1"), t("1")], new Set(["card-1"])).merged).toHaveLength(1);
+    const healed = reconcile([t("1"), t("2")], [t("1")], new Set(["card-1"]));
+    expect(healed.merged).toHaveLength(1);
+    expect(healed.removed).toBe(1);
   });
 });
