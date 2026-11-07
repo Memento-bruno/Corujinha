@@ -1,6 +1,6 @@
 import "server-only";
 import { isBankSyncDue } from "../domain/bank-refresh";
-import { addMonths, currentMonthBR } from "../domain/months";
+import { addMonths, currentMonthBR, todayBR } from "../domain/months";
 import { cutoffMonth, isLockedTx } from "../domain/closing";
 import type { BankBill, HouseholdConfig, MonthKey, Transaction } from "../domain/types";
 import { applyMerchantRule, flagForReview } from "../engines/merchants";
@@ -8,7 +8,7 @@ import { applyCardRecurring, cardRecurringFor } from "../engines/recurring";
 import { ConflictError } from "../server/blob-store";
 import type { DriveDatabaseService } from "../server/database";
 import { getBills, getCreditAccounts, getTransactions } from "./pluggy-client";
-import { billPayments, cardResolver, mapCardTransactions, reconcile, refundSplitIndex } from "./pluggy-map";
+import { billPayments, cardResolver, mapCardTransactions, reconcile, refundSplitIndex, undetailedBalanceLine } from "./pluggy-map";
 
 export interface SyncSummary {
   added: number;
@@ -68,6 +68,8 @@ export async function syncPluggy(db: DriveDatabaseService, monthsBack = 3, opts:
         const resolver = cardResolver(account, item.owner, cfg.cards);
         const [txs, bills] = await Promise.all([getTransactions(account.id, from), getBills(account.id)]);
         const mapped = mapCardTransactions(txs, resolver.forTx, bills, cfg.subscriptionMerchants);
+        const pending = undetailedBalanceLine({ account, bills, txs, mapped, card: resolver.main, today: todayBR() });
+        if (pending) mapped.set(pending.month, [...(mapped.get(pending.month) ?? []), pending.tx]);
         const pay = billPayments(bills, txs);
         for (const b of bills) {
           const m = b.dueDate.slice(0, 7);
