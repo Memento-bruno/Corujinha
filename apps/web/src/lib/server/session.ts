@@ -8,6 +8,8 @@ export interface Viewer {
   email: string | null;
   image: string | null;
   demo: boolean;
+  /** Quando entrou com o Google pela última vez (segundos). Sessões antigas não têm. */
+  signedInAt?: number;
 }
 
 /** Quem está usando o app. No modo demo (sem credenciais), é sempre o USER_A. */
@@ -17,7 +19,8 @@ export async function getViewer(): Promise<Viewer | null> {
   const email = session?.user?.email ?? null;
   const userId = userIdForEmail(email);
   if (!userId) return null;
-  return { userId, email, image: session?.user?.image ?? null, demo: false };
+  const signedInAt = (session as { signedInAt?: number } | null)?.signedInAt;
+  return { userId, email, image: session?.user?.image ?? null, demo: false, signedInAt };
 }
 
 export class UnauthorizedError extends Error {

@@ -16,6 +16,8 @@ export const FILES = {
   statement: (month: MonthKey) => `statements-${month}.json`,
   backupPrefix: "backup-",
   errorLog: "error-log.json",
+  /** Senha da aba Saldos (só o hash). Fica fora das cópias de segurança e nunca vai para o navegador. */
+  vault: "cofre-senha.json",
 };
 
 /** Um erro que aconteceu no app (na tela de alguém ou no servidor). Guardado criptografado, sem valores. */
@@ -144,6 +146,14 @@ export class DriveDatabaseService {
   async saveStatement(file: StatementFile, etag: string | null) {
     if (!isMonthKey(file.month)) throw new Error("Mês inválido");
     return this.writeJson(FILES.statement(file.month), { ...file, updatedAt: new Date().toISOString() }, etag);
+  }
+
+  async getVault<T>(): Promise<Versioned<T | null>> {
+    return (await this.readJson<T>(FILES.vault)) ?? { data: null, etag: null };
+  }
+
+  async saveVault<T>(data: T, etag: string | null) {
+    return this.writeJson(FILES.vault, data, etag);
   }
 
   async getErrorLog(): Promise<Versioned<ErrorLogFile>> {

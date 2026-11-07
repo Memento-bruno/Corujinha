@@ -27,15 +27,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (!profile?.email || profile.email_verified !== true) return false;
       return userIdForEmail(profile.email) !== null;
     },
-    async jwt({ token, profile }) {
+    async jwt({ token, profile, account }) {
       if (profile?.email) token.userId = userIdForEmail(profile.email) ?? undefined;
+      // Hora do último login com o Google: "Esqueci a senha" da aba Saldos só vale logo depois dele.
+      if (account) token.signedInAt = Math.floor(Date.now() / 1000);
       return token;
     },
     async session({ session, token }) {
       // Revalida a cada requisição: se o e-mail sair da lista do .env, a sessão perde o acesso.
       const userId = userIdForEmail(session.user?.email);
       if (session.user) (session.user as { userId?: string }).userId = userId ?? undefined;
-      void token;
+      (session as { signedInAt?: number }).signedInAt = typeof token.signedInAt === "number" ? token.signedInAt : undefined;
       return session;
     },
   },
