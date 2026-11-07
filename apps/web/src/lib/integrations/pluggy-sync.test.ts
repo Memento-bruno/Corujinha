@@ -54,6 +54,22 @@ describe("syncPluggy", () => {
     expect(second.newCards).toEqual([]);
   });
 
+  it("busca automática: pula se o banco foi lido há pouco, busca se já passou do intervalo", async () => {
+    const { syncPluggy } = await import("./pluggy-sync");
+    const client = await import("./pluggy-client");
+    await syncPluggy(db, 3);
+    const calls = vi.mocked(client.getCreditAccounts).mock.calls.length;
+    const skipped = await syncPluggy(db, 3, { auto: true });
+    expect(skipped.skipped).toBe(true);
+    expect(vi.mocked(client.getCreditAccounts).mock.calls.length).toBe(calls);
+
+    const c = await db.getConfig();
+    await db.saveConfig({ ...c.data, pluggyLastSyncAt: new Date(Date.now() - 60 * 60_000).toISOString() }, c.etag);
+    const ran = await syncPluggy(db, 3, { auto: true });
+    expect(ran.skipped).toBeUndefined();
+    expect(vi.mocked(client.getCreditAccounts).mock.calls.length).toBe(calls + 1);
+  });
+
   it("não mexe em mês fechado", async () => {
     const s = await db.getStatement(lastMonth);
     await db.saveStatement({ ...s.data, snapshot: { closedAt: "x", closedBy: "USER_A" } as never }, s.etag);

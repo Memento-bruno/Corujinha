@@ -1,4 +1,5 @@
 import "server-only";
+import { isBankSyncDue } from "../domain/bank-refresh";
 import { addMonths, currentMonthBR } from "../domain/months";
 import { cutoffMonth, isLockedTx } from "../domain/closing";
 import type { BankBill, HouseholdConfig, MonthKey, Transaction } from "../domain/types";
@@ -20,6 +21,8 @@ export interface SyncSummary {
   newCards: string[];
   accounts: number;
   errors: string[];
+  /** Busca automática pulada porque o banco foi lido há pouco (por este ou pelo outro aparelho). */
+  skipped?: boolean;
 }
 
 /**
@@ -29,9 +32,12 @@ export interface SyncSummary {
  * - Compras novas de uma recorrente de cartão já chegam com a divisão e o setor dela.
  * - Não mexe em meses já fechados.
  */
-export async function syncPluggy(db: DriveDatabaseService, monthsBack = 3): Promise<SyncSummary> {
+export async function syncPluggy(db: DriveDatabaseService, monthsBack = 3, opts: { auto?: boolean } = {}): Promise<SyncSummary> {
   const summary: SyncSummary = { added: 0, updated: 0, removed: 0, months: {}, skippedClosedMonths: [], newCards: [], accounts: 0, errors: [] };
   const cfgV = await db.getConfig();
+  // Busca automática (ao abrir o app): se alguém leu o banco há pouco, não lê de novo.
+  // Confere a data salva no Drive, a mais nova, para os dois aparelhos não buscarem juntos.
+  if (opts.auto && !isBankSyncDue(cfgV.data.pluggyLastSyncAt)) return { ...summary, skipped: true };
   const cfg: HouseholdConfig = structuredClone(cfgV.data);
   const items = cfg.pluggyItems ?? [];
   if (items.length === 0) {

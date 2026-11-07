@@ -8,6 +8,7 @@ import type {
   StatementFile,
   UserId,
 } from "../domain/types";
+import { isBankSyncDue } from "../domain/bank-refresh";
 import { monthRange } from "../domain/months";
 import { changesAmounts, configChangesAmounts, fakeConfig, fakeRecurring, fakeStatement, newFakeSeed, restoreAmounts } from "../domain/fake";
 import type { ViewFilter } from "../engines/analytics";
@@ -109,6 +110,7 @@ export interface BankSyncSummary {
   newCards: string[];
   accounts: number;
   errors: string[];
+  skipped?: boolean;
 }
 
 class HttpError extends Error {
@@ -177,6 +179,8 @@ const MAX_MERGE_ATTEMPTS = 4;
 const MAX_NETWORK_RETRIES = 3;
 /** De quanto em quanto tempo procurar mudanças feitas em outro aparelho. */
 const REFRESH_EVERY_MS = 15_000;
+/** Quando este aparelho tentou buscar no banco sozinho pela última vez (mesmo que tenha falhado). */
+const AUTO_BANK_KEY = "corujinha.autoBankAttemptAt";
 
 /** Um arquivo do Drive: onde ele fica no estado e em qual endereço da API. */
 interface Slot<T> {
@@ -227,6 +231,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [bankSyncing, setBankSyncing] = useState(false);
   const [firstSync, setFirstSync] = useState(false);
   const autoSynced = useRef(false);
+  /** Uma busca no banco de cada vez (a automática e o botão não rodam juntos). */
+  const bankRunning = useRef(false);
+  /** Erros da busca automática já mostrados: não repete o mesmo aviso a cada 15 minutos. */
+  const autoErrorsShown = useRef(new Set<string>());
   // Cópia sempre em dia do estado. Atualizada na hora (não só quando a tela redesenha):
   // a próxima gravação da fila precisa ver o ETag e os dados que a anterior acabou de salvar.
   const stateRef = useRef<AppState | null>(null);
@@ -634,13 +642,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [refreshChanged]);
 
   const syncBank = useCallback(
-    async ({ silent = false }: { silent?: boolean } = {}) => {
+    async ({ silent = false, auto = false }: { silent?: boolean; auto?: boolean } = {}) => {
+      if (bankRunning.current) return;
+      bankRunning.current = true;
       setBankSyncing(true);
       try {
-        const r = await api<BankSyncSummary>("/api/pluggy/sync", { method: "POST", body: JSON.stringify({ monthsBack: 6 }) });
-        for (const err of r.errors) toast(err, "error");
+        const r = await api<BankSyncSummary>("/api/pluggy/sync", { method: "POST", body: JSON.stringify({ monthsBack: 6, auto }) });
+        if (r.skipped) {
+          // O outro aparelho acabou de ler o banco: só traz o que ele gravou.
+          void refreshChanged();
+          return;
+        }
+        for (const err of r.errors) {
+          if (auto && autoErrorsShown.current.has(err)) continue;
+          if (auto) autoErrorsShown.current.add(err);
+          toast(err, "error");
+        }
         const fixed = (r.updated ?? 0) + (r.removed ?? 0);
-        if (r.added > 0 || r.newCards.length > 0 || fixed > 0) {
+        const changed = r.added > 0 || r.newCards.length > 0 || fixed > 0;
+        if (changed) {
           const parts = [`${r.added} compra${r.added === 1 ? "" : "s"} nova${r.added === 1 ? "" : "s"} do banco`];
           if (fixed) parts.push(`${fixed} corrigida${fixed === 1 ? "" : "s"}`);
           if (r.newCards.length) parts.push(`cartão novo: ${r.newCards.join(", ")}`);
@@ -648,29 +668,78 @@ export function AppProvider({ children }: { children: ReactNode }) {
         } else if (!silent && r.errors.length === 0) {
           toast(`Tudo em dia: ${r.accounts} cartão(ões) conferido(s), nada novo.`, "info");
         }
-        if (r.added > 0 || r.newCards.length > 0 || fixed > 0 || !silent) await reload();
+        if (auto) {
+          // Em segundo plano: traz só os arquivos que mudaram, sem passar por cima de uma edição
+          // que a pessoa esteja fazendo agora (se houver, a próxima conferência de 15 s traz).
+          await refreshChanged();
+        } else if (changed || !silent) {
+          await reload();
+        }
         if (r.skippedClosedMonths.length && !silent) {
           toast(`Meses fechados não foram alterados: ${r.skippedClosedMonths.join(", ")}.`, "info");
         }
       } catch (e) {
         if (!silent) toast((e as Error).message, "error");
       } finally {
+        bankRunning.current = false;
         setBankSyncing(false);
       }
     },
-    [reload, toast],
+    [reload, refreshChanged, toast],
   );
 
-  // Busca a fatura no banco sozinho só na primeira vez (nunca sincronizado).
-  // Depois disso o app usa o que já está salvo; para buscar compras novas há o botão "Sincronizar".
+  /**
+   * Busca compras novas no banco sozinho ao abrir o app e ao voltar para ele, no máximo a cada
+   * 15 minutos (contando a busca do outro aparelho e o botão). Se falhar, este aparelho espera os
+   * mesmos 15 minutos antes de tentar de novo, para não ficar insistindo.
+   */
+  const autoBank = useCallback(() => {
+    const cur = stateRef.current;
+    if (!cur || bankRunning.current || document.visibilityState === "hidden") return;
+    const cfg = cur.config.data;
+    // A primeira sincronização (nunca buscou) é a da tela de carregamento, logo abaixo.
+    if (!cur.mode.pluggyConfigured || !cfg.pluggyItems?.length || !cfg.pluggyLastSyncAt) return;
+    if (!isBankSyncDue(cfg.pluggyLastSyncAt)) return;
+    try {
+      const tried = localStorage.getItem(AUTO_BANK_KEY) ?? undefined;
+      if (!isBankSyncDue(tried)) return;
+      localStorage.setItem(AUTO_BANK_KEY, new Date().toISOString());
+    } catch {
+      /* sem armazenamento: segue só com a data salva no Drive */
+    }
+    void syncBank({ silent: true, auto: true });
+  }, [syncBank]);
+
+  // Na primeira vez (nunca sincronizado) busca com a tela de carregamento; depois, em segundo plano.
   useEffect(() => {
     if (!state || autoSynced.current) return;
     autoSynced.current = true;
     const cfg = state.config.data;
-    if (!state.mode.pluggyConfigured || !cfg.pluggyItems?.length || cfg.pluggyLastSyncAt) return;
+    if (!state.mode.pluggyConfigured || !cfg.pluggyItems?.length) return;
+    if (cfg.pluggyLastSyncAt) {
+      autoBank();
+      return;
+    }
     setFirstSync(true);
     void syncBank({ silent: true }).finally(() => setFirstSync(false));
-  }, [state, syncBank]);
+  }, [state, syncBank, autoBank]);
+
+  // Voltou para o app (ou ficou aberto muito tempo): confere se já é hora de buscar no banco.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") autoBank();
+    };
+    const timer = setInterval(autoBank, 60_000);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    window.addEventListener("online", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+      window.removeEventListener("online", onVisible);
+    };
+  }, [autoBank]);
 
   // O que as telas veem: com os valores fictícios ligados, uma cópia com os valores trocados.
   // As gravações continuam partindo dos dados reais (stateRef).
