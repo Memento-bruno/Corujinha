@@ -7,6 +7,7 @@ import { api, useStore } from "@/lib/client/store";
 import { CATEGORIES } from "@/lib/domain/categories";
 import { formatBRL, parseMoneyToCents } from "@/lib/domain/money";
 import { cardGroups } from "@/lib/domain/card-groups";
+import { monthLabel } from "@/lib/domain/months";
 import { ownerSplit, type CardBrand, type CategoryId, type CreditCard, type HouseholdConfig, type Split, type Transaction, type UserId } from "@/lib/domain/types";
 import { CreditCardVisual } from "../home/credit-card";
 import { Button } from "../ui/button";
@@ -16,6 +17,8 @@ import { IconBox } from "../ui/icon-box";
 import { Sheet } from "../ui/sheet";
 import { BackupsCard } from "./backups-card";
 import { ClosingCard } from "./closing-card";
+import { ErrorsCard } from "./errors-card";
+import { ReadinessCard } from "./readiness-card";
 import { Switch } from "../ui/switch";
 import { MerchantsCard } from "./merchants-card";
 import { OpenFinanceCard } from "./open-finance-card";
@@ -24,6 +27,7 @@ import { RecurringTab } from "../faturas/recurring-tab";
 import { ValueMode } from "../shell/value-mode";
 
 const SECTIONS = [
+  ["pronto", "Pronto?"],
   ["casal", "Casal"],
   ["renda", "Renda"],
   ["metas", "Meta e tetos"],
@@ -34,6 +38,7 @@ const SECTIONS = [
   ["valores", "Valores"],
   ["open-finance", "Banco"],
   ["seguranca", "Segurança"],
+  ["erros", "Erros"],
 ] as const;
 
 /** Renda do casal: cada um coloca o próprio salário líquido. O valor nunca aparece em outra tela, só porcentagens. */
@@ -222,7 +227,7 @@ function CardSplitSelect({ card, label }: { card: CreditCard; label: string }) {
       // Compras deste cartão nos meses ainda abertos que estavam com a divisão antiga do cartão passam para a nova.
       const hit = (t: Transaction) => t.cardId === card.id && t.split.type === before.type;
       let changed = 0;
-      const saves: Promise<void>[] = [];
+      const saves: Promise<boolean>[] = [];
       for (const [m, f] of Object.entries(state!.statements)) {
         if (f.data.snapshot) continue;
         const hits = f.data.transactions.filter(hit).length;
@@ -267,6 +272,8 @@ export function AjustesView({ signOutAction }: { signOutAction: () => Promise<vo
           </a>
         ))}
       </nav>
+
+      <ReadinessCard mode={mode} cfg={cfg} />
 
       <Card id="casal">
         <CardHeader icon={<IconBox><Users /></IconBox>} title="Casal e divisão padrão" />
@@ -366,11 +373,18 @@ export function AjustesView({ signOutAction }: { signOutAction: () => Promise<vo
               <button
                 className="mt-1.5 inline-flex items-center gap-1 px-1 text-xs font-semibold text-rose-600"
                 onClick={() => {
-                  if (d.allTxs.some((t) => t.cardId === c.id)) {
-                    toast("Este cartão tem transações no mês; remova-as antes.", "error");
+                  // O cartão e os virtuais/adicionais dele (mesma fatura).
+                  const ids = new Set([c.id, ...children.map((v) => v.id)]);
+                  const used = Object.entries(state!.statements)
+                    .filter(([, f]) => f.data.transactions.some((t) => ids.has(t.cardId)))
+                    .map(([m]) => m)
+                    .sort();
+                  if (used.length) {
+                    toast(`Este cartão tem compras em ${used.length === 1 ? "um mês" : `${used.length} meses`} (${used.map((m) => monthLabel(m)).join(", ")}). Remova as compras antes.`, "error");
                     return;
                   }
-                  set((x) => ({ ...x, cards: x.cards.filter((y) => y.id !== c.id) }));
+                  if (!window.confirm(`Remover o cartão ${c.nickname} •${c.last4}?`)) return;
+                  set((x) => ({ ...x, cards: x.cards.filter((y) => !ids.has(y.id)) }));
                 }}
               >
                 <Trash2 className="size-3.5" /> Remover
@@ -465,12 +479,7 @@ export function AjustesView({ signOutAction }: { signOutAction: () => Promise<vo
         </div>
       </Card>
 
-
-
-
-
-
-
+      {!mode.demo && <ErrorsCard cfg={cfg} />}
 
       <p className="flex items-center justify-center gap-1.5 pb-4 text-center text-[11px] text-zinc-400">
         <ShieldCheck className="size-3.5" /> Somente leitura: o Corujinha nunca faz pagamentos, Pix ou transferências.
