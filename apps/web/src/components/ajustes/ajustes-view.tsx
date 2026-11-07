@@ -9,7 +9,7 @@ import { formatBRL, parseMoneyToCents } from "@/lib/domain/money";
 import { cardGroups } from "@/lib/domain/card-groups";
 import { monthLabel } from "@/lib/domain/months";
 import { ownerSplit, type CardBrand, type CategoryId, type CreditCard, type HouseholdConfig, type Split, type Transaction, type UserId } from "@/lib/domain/types";
-import { CreditCardVisual } from "../home/credit-card";
+import { CARD_THEMES, CreditCardVisual } from "../home/credit-card";
 import { Button } from "../ui/button";
 import { Card, CardHeader } from "../ui/card";
 import { Input, Label, Select } from "../ui/field";
@@ -21,6 +21,7 @@ import { ErrorsCard } from "./errors-card";
 import { ReadinessCard } from "./readiness-card";
 import { Switch } from "../ui/switch";
 import { MerchantsCard } from "./merchants-card";
+import { CollapsibleHeader, ViewToggle, useCollapsibleSection } from "./collapsible-section";
 import { OpenFinanceCard } from "./open-finance-card";
 import { SubscriptionsCard } from "./subscriptions-card";
 import { RecurringTab } from "../faturas/recurring-tab";
@@ -259,8 +260,24 @@ export function AjustesView({ signOutAction }: { signOutAction: () => Promise<vo
   const d = useDerived();
   const cfg = d.config;
   const [newCard, setNewCard] = useState<CreditCard | null>(null);
+  // Cartões começam fechados (a lista cresce muito); abre ao clicar no título ou no atalho do topo.
+  const cardsSection = useCollapsibleSection("cartoes", "cards");
   const set = (fn: (c: HouseholdConfig) => HouseholdConfig) => void updateConfig(fn);
   const mode = state!.mode;
+  // O cartão e os virtuais/adicionais dele (mesma fatura).
+  const removeCard = (c: CreditCard, children: CreditCard[]) => {
+    const ids = new Set([c.id, ...children.map((v) => v.id)]);
+    const used = Object.entries(state!.statements)
+      .filter(([, f]) => f.data.transactions.some((t) => ids.has(t.cardId)))
+      .map(([m]) => m)
+      .sort();
+    if (used.length) {
+      toast(`Este cartão tem compras em ${used.length === 1 ? "um mês" : `${used.length} meses`} (${used.map((m) => monthLabel(m)).join(", ")}). Remova as compras antes.`, "error");
+      return;
+    }
+    if (!window.confirm(`Remover o cartão ${c.nickname} •${c.last4}?`)) return;
+    set((x) => ({ ...x, cards: x.cards.filter((y) => !ids.has(y.id)) }));
+  };
 
   return (
     <div className="space-y-4 pt-1">
@@ -349,49 +366,83 @@ export function AjustesView({ signOutAction }: { signOutAction: () => Promise<vo
       </Card>
 
       <Card id="cartoes">
-        <CardHeader
+        <CollapsibleHeader
           icon={<IconBox><CardIcon /></IconBox>}
           title="Cartões"
           subtitle="Apenas apelido, bandeira e 4 últimos dígitos"
+          count={cardGroups(cfg.cards).length}
+          open={cardsSection.open}
+          onToggle={() => cardsSection.setOpen((o) => !o)}
+          controls="cartoes-lista"
           action={
-            <Button size="sm" variant="outline" onClick={() => setNewCard({ id: `card-${Date.now().toString(36)}`, owner: state!.viewer.userId, nickname: "", last4: "", brand: "mastercard", theme: cfg.cards.length % 4 })}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                cardsSection.setOpen(true);
+                setNewCard({ id: `card-${Date.now().toString(36)}`, owner: state!.viewer.userId, nickname: "", last4: "", brand: "mastercard", theme: cfg.cards.length % 4 });
+              }}
+            >
               <Plus /> Adicionar
             </Button>
           }
         />
-        <p className="mb-3 text-xs text-zinc-500">
-          Cartões virtuais e adicionais ficam junto do cartão principal, porque caem na mesma fatura. Em cada um dá para dizer de quem são as compras.
-        </p>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {cardGroups(cfg.cards).map(({ card: c, children }) => (
-            <div key={c.id} className="min-w-0">
-              <CreditCardVisual compact card={c} ownerName={cfg.users[c.owner].name} />
-              <CardSplitSelect card={c} label="Compras deste cartão" />
-              {children.map((v) => (
-                <CardSplitSelect key={v.id} card={v} label={`Final ${v.last4}`} />
-              ))}
-              <button
-                className="mt-1.5 inline-flex items-center gap-1 px-1 text-xs font-semibold text-rose-600"
-                onClick={() => {
-                  // O cartão e os virtuais/adicionais dele (mesma fatura).
-                  const ids = new Set([c.id, ...children.map((v) => v.id)]);
-                  const used = Object.entries(state!.statements)
-                    .filter(([, f]) => f.data.transactions.some((t) => ids.has(t.cardId)))
-                    .map(([m]) => m)
-                    .sort();
-                  if (used.length) {
-                    toast(`Este cartão tem compras em ${used.length === 1 ? "um mês" : `${used.length} meses`} (${used.map((m) => monthLabel(m)).join(", ")}). Remova as compras antes.`, "error");
-                    return;
-                  }
-                  if (!window.confirm(`Remover o cartão ${c.nickname} •${c.last4}?`)) return;
-                  set((x) => ({ ...x, cards: x.cards.filter((y) => !ids.has(y.id)) }));
-                }}
-              >
-                <Trash2 className="size-3.5" /> Remover
-              </button>
+        {cardsSection.open && (
+          <div id="cartoes-lista" className="mt-3">
+            <div className="mb-3 flex items-center gap-3">
+              <p className="min-w-0 flex-1 text-xs text-zinc-500">
+                Cartões virtuais e adicionais ficam junto do cartão principal, porque caem na mesma fatura. Em cada um dá para dizer de quem são as compras.
+              </p>
+              <ViewToggle value={cardsSection.view} onChange={cardsSection.setView} />
             </div>
-          ))}
-        </div>
+            {cardsSection.view === "cards" ? (
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                {cardGroups(cfg.cards).map(({ card: c, children }) => (
+                  <div key={c.id} className="min-w-0">
+                    <CreditCardVisual compact card={c} ownerName={cfg.users[c.owner].name} />
+                    <CardSplitSelect card={c} label="Compras deste cartão" />
+                    {children.map((v) => (
+                      <CardSplitSelect key={v.id} card={v} label={`Final ${v.last4}`} />
+                    ))}
+                    <button className="mt-1.5 inline-flex items-center gap-1 px-1 text-xs font-semibold text-rose-600" onClick={() => removeCard(c, children)}>
+                      <Trash2 className="size-3.5" /> Remover
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <ul className="divide-y divide-zinc-100">
+                {cardGroups(cfg.cards).map(({ card: c, children }) => (
+                  <li key={c.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 py-3 sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)_auto]">
+                    <span className="flex min-w-0 items-center gap-2.5 pt-1">
+                      <span className="h-7 w-11 shrink-0 rounded-md" style={{ background: CARD_THEMES[c.theme % CARD_THEMES.length] }} aria-hidden />
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold">{c.nickname}</span>
+                        <span className="block truncate text-[11px] text-zinc-500">
+                          {cfg.users[c.owner].name.split(" ")[0]} · final {c.last4}
+                          {children.length ? ` · +${children.length} ${children.length === 1 ? "virtual/adicional" : "virtuais/adicionais"}` : ""}
+                        </span>
+                      </span>
+                    </span>
+                    <button
+                      className="rounded-full p-2 text-zinc-400 hover:bg-rose-50 hover:text-rose-600 sm:order-last"
+                      onClick={() => removeCard(c, children)}
+                      aria-label={`Remover o cartão ${c.nickname}`}
+                    >
+                      <Trash2 className="size-4" />
+                    </button>
+                    <div className="col-span-2 grid grid-cols-2 gap-x-2 sm:col-span-1 sm:grid-cols-3 [&>label]:mt-0 [&>label]:px-0">
+                      <CardSplitSelect card={c} label="Compras deste cartão" />
+                      {children.map((v) => (
+                        <CardSplitSelect key={v.id} card={v} label={`Final ${v.last4}`} />
+                      ))}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </Card>
 
       <Card id="contas">
