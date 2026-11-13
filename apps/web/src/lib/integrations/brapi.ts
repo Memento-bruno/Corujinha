@@ -1,5 +1,5 @@
 import "server-only";
-import type { Quote } from "../domain/market";
+import { todayBR, type Quote } from "../domain/market";
 import { env } from "../server/env";
 
 /**
@@ -55,6 +55,8 @@ interface RawQuote {
   logourl?: string | null;
   regularMarketPrice?: number | null;
   regularMarketChangePercent?: number | null;
+  regularMarketTime?: string | null;
+  regularMarketPreviousClose?: number | null;
   fiftyTwoWeekLow?: number | null;
   fiftyTwoWeekHigh?: number | null;
   priceEarnings?: number | null;
@@ -85,15 +87,16 @@ export function tickerType(t: string): Quote["type"] {
 
 /** Converte a cotação da brapi para o formato do app. Dividendos: soma dos pagos nos últimos 12 meses. */
 export function toQuote(r: RawQuote, extra?: { sector?: string | null; type?: string | null }, now = new Date()): Quote | null {
-  const price = cents(r.regularMarketPrice);
+  const hist = (r.historicalDataPrice ?? []).filter((h) => typeof h.close === "number").sort((a, b) => a.date - b.date);
+  const last = hist[hist.length - 1];
+  // À noite e no fim de semana a bolsa às vezes não manda o preço corrente: vale o último fechamento informado.
+  const price = cents(r.regularMarketPrice) || (last ? cents(last.close) : 0);
   if (!price) return null;
+  const asOf = r.regularMarketPrice && r.regularMarketTime ? todayBR(new Date(r.regularMarketTime)) : last ? todayBR(new Date(last.date * 1000)) : undefined;
   const since = new Date(now.getTime() - 365 * 86_400_000).toISOString().slice(0, 10);
   const divs = (r.dividendsData?.cashDividends ?? []).filter((d) => d.paymentDate && d.paymentDate.slice(0, 10) >= since && d.paymentDate.slice(0, 10) <= now.toISOString().slice(0, 10));
   const hasDivData = Array.isArray(r.dividendsData?.cashDividends);
-  const closes = (r.historicalDataPrice ?? [])
-    .filter((h) => typeof h.close === "number")
-    .sort((a, b) => a.date - b.date)
-    .map((h) => cents(h.close));
+  const closes = hist.map((h) => cents(h.close));
   const t = extra?.type?.toLowerCase();
   return {
     ticker: r.symbol.toUpperCase(),
@@ -102,6 +105,7 @@ export function toQuote(r: RawQuote, extra?: { sector?: string | null; type?: st
     sector: extra?.sector ?? undefined,
     price,
     dayChangePct: r.regularMarketChangePercent ?? 0,
+    asOf,
     low52: r.fiftyTwoWeekLow ? cents(r.fiftyTwoWeekLow) : undefined,
     high52: r.fiftyTwoWeekHigh ? cents(r.fiftyTwoWeekHigh) : undefined,
     pe: typeof r.priceEarnings === "number" ? r.priceEarnings : undefined,
@@ -139,13 +143,14 @@ export async function listTop(limit = 60, type: "stock" | "fund" = "stock"): Pro
 }
 
 /** Ibovespa: valor e variação do dia, com 3 meses de histórico. */
-export async function getIbov(): Promise<{ value: number; dayChangePct: number; closes?: number[] } | null> {
+export async function getIbov(): Promise<{ value: number; dayChangePct: number; asOf?: string; closes?: number[] } | null> {
   const r = await get<{ results?: RawQuote[] }>("/quote/%5EBVSP", { range: "3mo", interval: "1d" });
   const raw = r.results?.[0];
-  if (!raw?.regularMarketPrice) return null;
-  const closes = (raw.historicalDataPrice ?? [])
-    .filter((h) => typeof h.close === "number")
-    .sort((a, b) => a.date - b.date)
-    .map((h) => h.close as number);
-  return { value: raw.regularMarketPrice, dayChangePct: raw.regularMarketChangePercent ?? 0, closes: closes.length ? closes : undefined };
+  if (!raw) return null;
+  const hist = (raw.historicalDataPrice ?? []).filter((h) => typeof h.close === "number").sort((a, b) => a.date - b.date);
+  const last = hist[hist.length - 1];
+  const value = raw.regularMarketPrice || (last?.close ?? 0);
+  if (!value) return null;
+  const asOf = raw.regularMarketPrice && raw.regularMarketTime ? todayBR(new Date(raw.regularMarketTime)) : last ? todayBR(new Date(last.date * 1000)) : undefined;
+  return { value, dayChangePct: raw.regularMarketChangePercent ?? 0, asOf, closes: hist.length ? hist.map((h) => h.close as number) : undefined };
 }

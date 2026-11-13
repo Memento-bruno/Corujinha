@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aboveLow52, belowHigh52, movers, periodChangePct, screenDividendDips, sectorTrends, yield12m, type Quote } from "./market";
+import { aboveLow52, asOfLabel, todayBR, belowHigh52, movers, periodChangePct, screenDividendDips, sectorTrends, yield12m, type Quote } from "./market";
 
 const q = (ticker: string, extra: Partial<Quote>): Quote => ({ ticker, name: ticker, price: 1000, dayChangePct: 0, type: "stock", ...extra });
 
@@ -26,6 +26,14 @@ describe("aba Ações: regras do mercado", () => {
     expect(r.map((x) => x.quote.ticker)).toEqual(["A", "B"]);
     expect(r[0].reasons).toHaveLength(3);
     expect(r[1].reasons).toHaveLength(2);
+  });
+
+  it("rótulo da data da cotação: hoje no pregão, 'fech. dd/mm' fora dele", () => {
+    const now = new Date("2026-11-08T02:00:00Z"); // sábado de madrugada em Brasília ainda é sexta 07/11 23h
+    expect(todayBR(now)).toBe("2026-11-07");
+    expect(asOfLabel("2026-11-07", now)).toBe("hoje");
+    expect(asOfLabel("2026-11-06", now)).toBe("fech. 06/11");
+    expect(asOfLabel(undefined, now)).toBe("hoje");
   });
 
   it("tendência por setor e maiores altas/baixas", () => {

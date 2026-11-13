@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demoWealth, fakeWealth, groupStocks, investmentGroup, mapAccount, mapInvestment, wealthTotals } from "./wealth";
+import { demoWealth, fakeWealth, groupStocks, investmentGroup, mapAccount, mapInvestment, positionResult, sumResults, wealthTotals, type StockCosts } from "./wealth";
 
 const ctx = { itemId: "item-1", owner: "USER_A" as const, institution: "Nubank" };
 
@@ -77,5 +77,21 @@ describe("aba Saldos: contas e investimentos", () => {
     expect(fake.items.every((i) => i.balance > 0)).toBe(true);
     expect(fake.cards.every((c) => c.available <= c.limit)).toBe(true);
     expect(fakeWealth(0, demo)).toBe(demo);
+  });
+});
+
+describe("preço médio cadastrado pelo casal", () => {
+  const costs: StockCosts = { PETR4: { USER_A: { avgPrice: 3435, updatedAt: "x" } } };
+  it("lucro = vale hoje (banco) − preço médio × quantidade (banco); sem um dos dois, nada", () => {
+    expect(positionResult({ owner: "USER_A", ticker: "PETR4", name: "PETR4", quantity: 100, balance: 365000 }, costs)).toEqual({ avgPrice: 3435, cost: 343500, profit: 21500, profitPct: (100 * 21500) / 343500 });
+    expect(positionResult({ owner: "USER_B", ticker: "PETR4", name: "PETR4", quantity: 50, balance: 182500 }, costs)).toEqual({});
+    expect(positionResult({ owner: "USER_A", ticker: "PETR4", name: "PETR4", balance: 365000 }, costs)).toEqual({ avgPrice: 3435 });
+    expect(positionResult({ owner: "USER_A", ticker: "PETR4", name: "PETR4", quantity: 1, balance: 1 }, undefined)).toEqual({});
+  });
+  it("soma só quando todas as posições têm o cálculo", () => {
+    const a = positionResult({ owner: "USER_A", ticker: "PETR4", name: "PETR4", quantity: 100, balance: 365000 }, costs);
+    expect(sumResults([a, a])).toEqual({ cost: 687000, profit: 43000, profitPct: (100 * 43000) / 687000 });
+    expect(sumResults([a, {}])).toEqual({});
+    expect(sumResults([])).toEqual({});
   });
 });

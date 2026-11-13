@@ -39,6 +39,20 @@ describe("brapi → cotação do app", () => {
     expect(toQuote({ symbol: "X", regularMarketPrice: 0 })).toBeNull();
   });
 
+  it("à noite/fim de semana sem preço corrente, vale o último fechamento informado, com a data dele", () => {
+    const q = toQuote({
+      symbol: "PETR4",
+      regularMarketPrice: null,
+      historicalDataPrice: [
+        { date: Date.parse("2026-11-06T21:00:00Z") / 1000, close: 36.1 },
+        { date: Date.parse("2026-11-07T21:00:00Z") / 1000, close: 36.5 },
+      ],
+    });
+    expect(q).toMatchObject({ price: 3650, asOf: "2026-11-07" });
+    const live = toQuote({ symbol: "PETR4", regularMarketPrice: 37, regularMarketTime: "2026-11-09T14:30:00.000Z" });
+    expect(live?.asOf).toBe("2026-11-09");
+  });
+
   it("tipo pelo código", () => {
     expect(tickerType("PETR4")).toBe("stock");
     expect(tickerType("HGLG11")).toBe("fund");

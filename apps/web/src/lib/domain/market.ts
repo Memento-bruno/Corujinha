@@ -14,6 +14,8 @@ export interface Quote {
   price: Cents;
   /** Variação do dia (%). */
   dayChangePct: number;
+  /** Data do preço ("YYYY-MM-DD", horário de Brasília): hoje no pregão, ou o último fechamento à noite/fim de semana. */
+  asOf?: string;
   /** Mínima e máxima de 52 semanas (centavos), se a bolsa informou. */
   low52?: Cents;
   high52?: Cents;
@@ -120,7 +122,20 @@ export interface IndexQuote {
   name: string;
   value: number;
   dayChangePct: number;
+  asOf?: string;
   closes?: number[];
+}
+
+/** Dia de hoje em Brasília ("YYYY-MM-DD"). */
+export function todayBR(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+/** "hoje" no pregão; fora dele, "fech. 07/11" (último fechamento). */
+export function asOfLabel(asOf: string | undefined, now = new Date()): string {
+  if (!asOf || asOf === todayBR(now)) return "hoje";
+  const [, m, d] = asOf.split("-");
+  return `fech. ${d}/${m}`;
 }
 
 export interface MarketSnapshot {

@@ -372,3 +372,60 @@ export function groupStocks(items: WealthItem[]): StockGroup[] {
     })
     .sort((a, b) => b.balance - a.balance);
 }
+
+/** Preço médio de compra informado pelo casal, por papel e por pessoa (centavos por papel). */
+export interface StockCost {
+  avgPrice: Cents;
+  updatedAt: string;
+}
+export type StockCosts = Record<string, Partial<Record<UserId, StockCost>>>;
+export interface StockCostsFile {
+  schemaVersion: 1;
+  costs: StockCosts;
+  updatedAt: string;
+}
+
+export interface PositionResult {
+  /** Preço médio usado (informado pelo casal). */
+  avgPrice?: Cents;
+  /** Quanto custou: preço médio × quantidade do banco. */
+  cost?: Cents;
+  /** Lucro (ou prejuízo, negativo) em relação ao que o banco diz que vale hoje. */
+  profit?: Cents;
+  profitPct?: number;
+}
+
+/**
+ * Lucro de uma posição: só quando o casal informou o preço médio E o banco informou a quantidade.
+ * Sem um dos dois, nada é calculado.
+ */
+export function positionResult(p: Pick<WealthItem, "owner" | "ticker" | "name" | "quantity" | "balance">, costs: StockCosts | undefined): PositionResult {
+  const key = (p.ticker ?? p.name).toUpperCase();
+  const avgPrice = costs?.[key]?.[p.owner]?.avgPrice;
+  if (avgPrice === undefined) return {};
+  if (p.quantity === undefined) return { avgPrice };
+  const cost = Math.round(avgPrice * p.quantity);
+  const profit = p.balance - cost;
+  return { avgPrice, cost, profit, profitPct: cost ? (100 * profit) / cost : undefined };
+}
+
+/** Soma de custo e lucro de várias posições; só se TODAS tiverem o cálculo. */
+export function sumResults(list: PositionResult[]): { cost?: Cents; profit?: Cents; profitPct?: number } {
+  if (!list.length || list.some((r) => r.cost === undefined)) return {};
+  const cost = list.reduce((s, r) => s + (r.cost ?? 0), 0);
+  const profit = list.reduce((s, r) => s + (r.profit ?? 0), 0);
+  return { cost, profit, profitPct: cost ? (100 * profit) / cost : undefined };
+}
+
+/** Valores fictícios para os preços médios informados (mesma escala do item). */
+export function fakeStockCosts(seed: number, costs: StockCosts): StockCosts {
+  if (!seed) return costs;
+  const out: StockCosts = {};
+  for (const [ticker, byOwner] of Object.entries(costs)) {
+    out[ticker] = {};
+    for (const [owner, c] of Object.entries(byOwner) as [UserId, StockCost][]) {
+      out[ticker][owner] = { ...c, avgPrice: Math.max(1, Math.round(c.avgPrice * itemFactor(seed, `w:cost:${ticker}:${owner}`))) };
+    }
+  }
+  return out;
+}
