@@ -7,7 +7,7 @@ import { useDerived, useFmt } from "@/lib/client/derived";
 import { api, useStore } from "@/lib/client/store";
 import type { Cents, UserId } from "@/lib/domain/types";
 import { fakeStockCosts, fakeWealth, groupStocks, positionResult, sumResults, wealthTotals, type StockCosts, type StockGroup, type WealthSnapshot } from "@/lib/domain/wealth";
-import { asOfLabel, belowHigh52, movers, periodChangePct, screenDividendDips, sectorTrends, yield12m, type MarketSnapshot, type Quote } from "@/lib/domain/market";
+import { asOfLabel, belowHigh52, movers, periodChangePct, screenDividendDips, screenGrowthDips, sectorTrends, withYearHistory, yield12m, type MarketSnapshot, type Quote } from "@/lib/domain/market";
 import { parseMoneyToCents } from "@/lib/domain/money";
 import { cn } from "@/lib/utils";
 import { PERSON } from "../home/colors";
@@ -390,6 +390,9 @@ function Stocks({ data: raw, onToast, onCosts }: { data: Data; onToast: (m: stri
   const profitAll = groups.every((g) => g.profit !== undefined) && groups.length ? groups.reduce((s, g) => s + (g.profit ?? 0), 0) : undefined;
   const heldTickers = new Set(groups.map((g) => g.key));
   const screened = useMemo(() => screenDividendDips([...market.universe, ...market.held.filter((q) => !market.universe.some((u) => u.ticker === q.ticker))]), [market]);
+  const watched = useMemo(() => [...market.universe, ...market.held.filter((q) => !market.universe.some((u) => u.ticker === q.ticker))], [market]);
+  const growthDips = useMemo(() => screenGrowthDips(watched), [watched]);
+  const yearCovered = useMemo(() => withYearHistory(watched), [watched]);
   const trends = useMemo(() => sectorTrends(market.universe), [market.universe]);
   const mv = useMemo(() => movers(market.universe, 4), [market.universe]);
 
@@ -561,6 +564,59 @@ function Stocks({ data: raw, onToast, onCosts }: { data: Data; onToast: (m: stri
             </ul>
           ) : (
             <p className="text-sm text-zinc-500">{market.universe.length ? "Nenhum papel das maiores empresas bate as duas regras hoje." : "Sem cotações agora."}</p>
+          )}
+          <p className="mt-3 text-[11px] text-zinc-400">É só um filtro com números da bolsa, não é recomendação. Antes de investir, olhe a empresa com calma.</p>
+        </Card>
+      )}
+
+      {/* Filtro do Bruno: cresceu no ano, caiu no mês */}
+      {market.configured && (
+        <Card>
+          <CardHeader
+            icon={<IconBox><TrendingUp /></IconBox>}
+            title="Cresceram no ano, mas caíram no mês"
+            subtitle={`Filtro por regras: preço acima do de 12 meses atrás e pelo menos 15% abaixo do de 30 dias atrás · ${market.universe.length} maiores da bolsa + nossa carteira`}
+          />
+          {growthDips.length ? (
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {growthDips.map(({ quote: q, change12mPct, change1mPct, reasons }) => (
+                <li key={q.ticker} className="rounded-2xl border border-zinc-100 p-3">
+                  <div className="flex items-center gap-3">
+                    <Logo q={q} />
+                    <div className="min-w-0 flex-1">
+                      <p className="flex items-center gap-2 text-sm font-semibold text-zinc-900">
+                        {q.ticker}
+                        {heldTickers.has(q.ticker) && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">na carteira</span>}
+                      </p>
+                      <p className="truncate text-xs text-zinc-500">{q.name}{q.sector ? ` · ${q.sector}` : ""}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm font-semibold text-zinc-900">{fmt.privacy ? "•••" : fmt.money(q.price)}</p>
+                      <p className={cn("text-xs font-semibold", tone(q.dayChangePct))}>{pct(q.dayChangePct)} {asOfLabel(q.asOf)}</p>
+                    </div>
+                  </div>
+                  <div className="mt-2 flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700"><TrendingUp className="size-3" />{pct(change12mPct)} em 12 meses</span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700"><TrendingDown className="size-3" />{pct(change1mPct)} em 30 dias</span>
+                    <Spark values={q.closes} className="ml-auto h-6 w-[80px]" />
+                  </div>
+                  <ul className="mt-2 list-disc pl-4 text-[11px] text-zinc-500">
+                    {reasons.map((r) => <li key={r}>{r}</li>)}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-zinc-500">
+              {!watched.length
+                ? "Sem cotações agora."
+                : !yearCovered
+                  ? "A bolsa não mandou 1 ano de histórico para estes papéis, então não dá para aplicar o filtro."
+                  : "Nenhum papel observado bate as duas regras hoje."}
+            </p>
+          )}
+          {yearCovered > 0 && yearCovered < watched.length && (
+            <p className="mt-2 text-[11px] text-zinc-400">{watched.length - yearCovered} papel(is) sem 1 ano de histórico ficaram de fora.</p>
           )}
           <p className="mt-3 text-[11px] text-zinc-400">É só um filtro com números da bolsa, não é recomendação. Antes de investir, olhe a empresa com calma.</p>
         </Card>

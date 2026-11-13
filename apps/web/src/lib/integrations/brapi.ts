@@ -1,5 +1,5 @@
 import "server-only";
-import { todayBR, type Quote } from "../domain/market";
+import { changeSince, todayBR, type DatedClose, type Quote } from "../domain/market";
 import { env } from "../server/env";
 
 /**
@@ -96,7 +96,9 @@ export function toQuote(r: RawQuote, extra?: { sector?: string | null; type?: st
   const since = new Date(now.getTime() - 365 * 86_400_000).toISOString().slice(0, 10);
   const divs = (r.dividendsData?.cashDividends ?? []).filter((d) => d.paymentDate && d.paymentDate.slice(0, 10) >= since && d.paymentDate.slice(0, 10) <= now.toISOString().slice(0, 10));
   const hasDivData = Array.isArray(r.dividendsData?.cashDividends);
-  const closes = hist.map((h) => cents(h.close));
+  const dated: DatedClose[] = hist.map((h) => ({ date: todayBR(new Date(h.date * 1000)), close: cents(h.close) }));
+  // Gráfico: só os últimos ~3 meses, para a resposta não ficar pesada.
+  const closes = dated.slice(-65).map((h) => h.close);
   const t = extra?.type?.toLowerCase();
   return {
     ticker: r.symbol.toUpperCase(),
@@ -112,22 +114,31 @@ export function toQuote(r: RawQuote, extra?: { sector?: string | null; type?: st
     dividends12m: hasDivData ? divs.reduce((s, d) => s + cents(d.rate), 0) : undefined,
     lastDividendAt: divs.map((d) => d.paymentDate!.slice(0, 10)).sort().pop(),
     closes: closes.length ? closes : undefined,
+    change1mPct: changeSince(dated, price, 30, now),
+    change12mPct: changeSince(dated, price, 365, now),
     type: t === "stock" || t === "fund" || t === "bdr" ? t : tickerType(r.symbol.toUpperCase()),
   };
 }
 
-/** Cotações completas (com dividendos e 3 meses de histórico) de até 20 papéis por chamada. */
+/** Até 20 papéis por chamada, com dividendos e 1 ano de histórico. Se o plano negar 1 ano, tenta 3 meses. */
+async function quoteChunk(chunk: string[]): Promise<RawQuote[]> {
+  const path = `/quote/${chunk.map(encodeURIComponent).join(",")}`;
+  const params = { interval: "1d", fundamental: "true", dividends: "true" };
+  try {
+    return (await get<{ results?: RawQuote[] }>(path, { ...params, range: "1y" })).results ?? [];
+  } catch (e) {
+    if (!(e instanceof BrapiError) || ![400, 402, 403].includes(e.status)) throw e;
+    return (await get<{ results?: RawQuote[] }>(path, { ...params, range: "3mo" })).results ?? [];
+  }
+}
+
+/** Cotações completas (com dividendos e histórico) de até 20 papéis por chamada. */
 export async function getQuotes(tickers: string[], meta: Map<string, { sector?: string | null; type?: string | null }> = new Map()): Promise<Quote[]> {
   const out: Quote[] = [];
   const list = [...new Set(tickers.map((t) => t.toUpperCase()))];
   for (let i = 0; i < list.length; i += 20) {
     const chunk = list.slice(i, i + 20);
-    const r = await get<{ results?: RawQuote[] }>(`/quote/${chunk.map(encodeURIComponent).join(",")}`, {
-      range: "3mo",
-      interval: "1d",
-      fundamental: "true",
-      dividends: "true",
-    });
+    const r = { results: await quoteChunk(chunk) };
     for (const raw of r.results ?? []) {
       const q = toQuote(raw, meta.get(raw.symbol.toUpperCase()));
       if (q) out.push(q);

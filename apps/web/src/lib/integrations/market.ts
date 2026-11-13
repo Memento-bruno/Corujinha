@@ -2,8 +2,11 @@ import "server-only";
 import type { MarketSnapshot, Quote } from "../domain/market";
 import { BrapiError, getIbov, getQuotes, isBrapiConfigured, listTop } from "./brapi";
 
-/** Quantos papéis da bolsa observamos para tendências, altas/baixas e o filtro de dividendos. */
-const UNIVERSE = 40;
+/**
+ * Quantos papéis da bolsa observamos para tendências, altas/baixas e os filtros.
+ * 80 maiores por valor de mercado = 4 chamadas de cotação a cada 15 minutos (cache), para caber no plano da brapi.
+ */
+const UNIVERSE = 80;
 
 /**
  * Mercado: Ibovespa, cotações dos papéis da carteira e das maiores empresas da bolsa.
