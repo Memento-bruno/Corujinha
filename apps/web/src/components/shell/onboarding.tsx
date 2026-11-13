@@ -108,7 +108,7 @@ export function Onboarding() {
       {step === "renda" && (
         <div className="space-y-4">
           <p className="flex items-start gap-2 text-sm text-zinc-600">
-            <Wallet className="mt-0.5 size-4 shrink-0" /> Seu salário líquido serve só para mostrar quanto da renda os gastos usam. O valor fica escondido: nenhuma tela mostra o valor, nem para {partner}, só a porcentagem.
+            <Wallet className="mt-0.5 size-4 shrink-0" /> Seu salário líquido serve só para mostrar quanto da renda os gastos usam. O valor fica escondido: em Configurações vocês dois podem vê-lo tocando no olho, e as outras telas mostram só a porcentagem.
           </p>
           <label className="block">
             <Label>Seu salário líquido por mês</Label>
