@@ -12,6 +12,8 @@ export default function Ajustes() {
   const { session, signOut } = useSession();
   const { data, reload } = useLoad(() => api.household(), [api]);
   const [income, setIncome] = useState("");
+  // O salário fica escondido até tocar em "ver" (não é guardado: volta escondido ao reabrir).
+  const [showIncome, setShowIncome] = useState(false);
 
   const me = data?.people.find((p) => p.id === session?.userId);
 
@@ -59,9 +61,12 @@ export default function Ajustes() {
         <Card>
           <Text style={text.h2}>Minha remuneração mensal</Text>
           <Text style={text.muted}>
-            Atual: {me?.monthlyIncome ? formatBRL(me.monthlyIncome) : "não informada"}. Só é usada para calcular o
-            percentual da divisão.
+            Atual: {me?.monthlyIncome ? (showIncome ? formatBRL(me.monthlyIncome) : "R$ ••••") : "não informada"}. Só é usada
+            para calcular o percentual da divisão.
           </Text>
+          {me?.monthlyIncome ? (
+            <Button variant="secondary" title={showIncome ? "Esconder valor" : "Ver valor"} onPress={() => setShowIncome(!showIncome)} />
+          ) : null}
           <TextInput
             style={styles.input}
             placeholder="Ex.: 7.000,00"

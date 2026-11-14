@@ -42,12 +42,43 @@ const SECTIONS = [
   ["erros", "Erros"],
 ] as const;
 
-/** Renda do casal: cada um coloca o próprio salário líquido. O valor nunca aparece em outra tela, só porcentagens. */
-function IncomeCard({ cfg, me, set }: { cfg: HouseholdConfig; me: UserId; set: (fn: (c: HouseholdConfig) => HouseholdConfig) => void }) {
+/**
+ * Salário salvo de uma pessoa: fica escondido (R$ ••••) e só aparece ao tocar no olho.
+ * Revelar não é guardado: ao sair da tela ou recarregar, volta escondido.
+ * No modo % não dá para revelar; com valores fictícios, mostra o fictício.
+ */
+function SavedIncome({ name, cents, privacy, fake }: { name: string; cents: number; privacy: boolean; fake: boolean }) {
+  const [open, setOpen] = useState(false);
+  const canShow = cents > 0 && !privacy;
+  const shown = open && canShow;
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-2xl bg-zinc-50 px-3 py-2 text-sm">
+      <span className="text-zinc-500">
+        {name}:{" "}
+        {cents > 0 ? (
+          <b className="tabular text-zinc-800">{shown ? formatBRL(cents) : "R$ ••••"}</b>
+        ) : (
+          <b className="text-zinc-800">ainda não colocou</b>
+        )}
+        {shown && fake && <span className="ml-1 text-[11px] text-zinc-500">(fictício)</span>}
+        {cents > 0 && privacy && <span className="ml-1 text-[11px] text-zinc-500">(oculto no modo %)</span>}
+      </span>
+      {canShow && (
+        <Button variant="outline" size="sm" type="button" onClick={() => setOpen(!open)} aria-label={shown ? `Esconder o salário de ${name}` : `Mostrar o salário de ${name}`}>
+          {shown ? <EyeOff /> : <Eye />}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** Renda do casal: cada um coloca o próprio salário líquido. Os dois podem ver os dois salários, mas ficam escondidos até tocar no olho. */
+function IncomeCard({ cfg, me, set, privacy, fake }: { cfg: HouseholdConfig; me: UserId; set: (fn: (c: HouseholdConfig) => HouseholdConfig) => void; privacy: boolean; fake: boolean }) {
   const [text, setText] = useState("");
   const [show, setShow] = useState(false);
   const partner: UserId = me === "USER_A" ? "USER_B" : "USER_A";
   const mine = cfg.incomes?.[me] ?? 0;
+  const first = (u: UserId) => cfg.users[u].name.split(" ")[0];
   const save = () => {
     const c = parseMoneyToCents(text);
     if (c === null || c < 0) return;
@@ -58,15 +89,19 @@ function IncomeCard({ cfg, me, set }: { cfg: HouseholdConfig; me: UserId; set: (
   return (
     <Card id="renda">
       <CardHeader icon={<IconBox><Wallet /></IconBox>} title="Renda do casal" subtitle="Só para calcular quanto da renda os gastos usam" />
-      <p className="mb-3 text-xs text-zinc-500">O valor fica escondido e nunca aparece em outras telas, só a porcentagem.</p>
+      <p className="mb-3 text-xs text-zinc-500">Os dois podem ver os dois salários, mas eles ficam escondidos: toque no olho para ver. Nas outras telas aparece só a porcentagem.</p>
+      <div className="mb-4 space-y-2">
+        <SavedIncome name={first(me)} cents={mine} privacy={privacy} fake={fake} />
+        <SavedIncome name={first(partner)} cents={cfg.incomes?.[partner] ?? 0} privacy={privacy} fake={fake} />
+      </div>
       <label className="block">
-        <Label>Seu salário líquido ({cfg.users[me].name.split(" ")[0]})</Label>
+        <Label>{mine ? "Trocar seu salário líquido" : `Seu salário líquido (${first(me)})`}</Label>
         <div className="flex gap-2">
           <Input
             type={show ? "text" : "password"}
             inputMode="decimal"
             autoComplete="off"
-            placeholder={mine ? "•••••••• (já salvo, digite para trocar)" : "Ex.: 8.500,00"}
+            placeholder={mine ? "Digite o novo valor" : "Ex.: 8.500,00"}
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && save()}
@@ -76,15 +111,12 @@ function IncomeCard({ cfg, me, set }: { cfg: HouseholdConfig; me: UserId; set: (
           </Button>
         </div>
       </label>
-      <div className="mt-3 flex items-center justify-between gap-3 text-sm">
-        <span className="text-zinc-500">
-          {cfg.users[partner].name.split(" ")[0]}: <b className="text-zinc-800">{cfg.incomes?.[partner] ? "já colocou" : "ainda não colocou"}</b>
-        </span>
+      <div className="mt-3 flex items-center justify-between gap-3">
+        <p className="text-[11px] text-zinc-500">Cada um só consegue mudar o próprio salário.</p>
         <Button size="sm" type="button" onClick={save} disabled={!text.trim()}>
           Salvar
         </Button>
       </div>
-      <p className="mt-2 text-[11px] text-zinc-500">Cada um só consegue mudar o próprio salário.</p>
     </Card>
   );
 }
@@ -312,7 +344,7 @@ export function AjustesView({ signOutAction }: { signOutAction: () => Promise<vo
         <DefaultSplit cfg={cfg} set={set} />
       </Card>
 
-      <IncomeCard cfg={cfg} me={state!.viewer.userId} set={set} />
+      <IncomeCard cfg={cfg} me={state!.viewer.userId} set={set} privacy={privacy} fake={fake} />
 
       <Card id="metas">
         <CardHeader icon={<IconBox><Target /></IconBox>} title="Meta do mês e tetos por setor" subtitle="Base do velocímetro, da saúde financeira e dos alertas" />
