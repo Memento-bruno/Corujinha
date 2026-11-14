@@ -18,6 +18,8 @@ export const FILES = {
   errorLog: "error-log.json",
   /** Senha da aba Ações (só o hash). Fica fora das cópias de segurança e nunca vai para o navegador. */
   vault: "cofre-senha.json",
+  /** Preço médio de compra das ações, informado pelo casal. Só é lido com a aba Ações destrancada. */
+  stockCosts: "acoes-compras.json",
 };
 
 /** Um erro que aconteceu no app (na tela de alguém ou no servidor). Guardado criptografado, sem valores. */
@@ -154,6 +156,14 @@ export class DriveDatabaseService {
 
   async saveVault<T>(data: T, etag: string | null) {
     return this.writeJson(FILES.vault, data, etag);
+  }
+
+  async getStockCosts<T>(): Promise<Versioned<T | null>> {
+    return (await this.readJson<T>(FILES.stockCosts)) ?? { data: null, etag: null };
+  }
+
+  async saveStockCosts<T>(data: T, etag: string | null) {
+    return this.writeJson(FILES.stockCosts, data, etag);
   }
 
   async getErrorLog(): Promise<Versioned<ErrorLogFile>> {

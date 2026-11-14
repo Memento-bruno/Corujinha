@@ -39,6 +39,36 @@ describe("brapi → cotação do app", () => {
     expect(toQuote({ symbol: "X", regularMarketPrice: 0 })).toBeNull();
   });
 
+  it("à noite/fim de semana sem preço corrente, vale o último fechamento informado, com a data dele", () => {
+    const q = toQuote({
+      symbol: "PETR4",
+      regularMarketPrice: null,
+      historicalDataPrice: [
+        { date: Date.parse("2026-11-06T21:00:00Z") / 1000, close: 36.1 },
+        { date: Date.parse("2026-11-07T21:00:00Z") / 1000, close: 36.5 },
+      ],
+    });
+    expect(q).toMatchObject({ price: 3650, asOf: "2026-11-07" });
+    const live = toQuote({ symbol: "PETR4", regularMarketPrice: 37, regularMarketTime: "2026-11-09T14:30:00.000Z" });
+    expect(live?.asOf).toBe("2026-11-09");
+  });
+
+  it("com 1 ano de histórico, calcula a variação de 30 dias e de 12 meses; gráfico fica com os últimos fechamentos", () => {
+    const now = new Date("2026-11-13T15:00:00Z");
+    const day = (iso: string) => Date.parse(`${iso}T21:00:00Z`) / 1000;
+    const hist = [
+      { date: day("2025-11-10"), close: 20 },
+      { date: day("2026-10-10"), close: 30 },
+      { date: day("2026-11-12"), close: 24 },
+    ];
+    const q = toQuote({ symbol: "ABCD3", regularMarketPrice: 24, historicalDataPrice: hist }, undefined, now);
+    expect(q?.change12mPct).toBeCloseTo(20);
+    expect(q?.change1mPct).toBeCloseTo(-20);
+    const short = toQuote({ symbol: "ABCD3", regularMarketPrice: 24, historicalDataPrice: hist.slice(1) }, undefined, now);
+    expect(short?.change12mPct).toBeUndefined();
+    expect(short?.change1mPct).toBeCloseTo(-20);
+  });
+
   it("tipo pelo código", () => {
     expect(tickerType("PETR4")).toBe("stock");
     expect(tickerType("HGLG11")).toBe("fund");

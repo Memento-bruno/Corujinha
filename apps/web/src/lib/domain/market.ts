@@ -14,6 +14,8 @@ export interface Quote {
   price: Cents;
   /** Variação do dia (%). */
   dayChangePct: number;
+  /** Data do preço ("YYYY-MM-DD", horário de Brasília): hoje no pregão, ou o último fechamento à noite/fim de semana. */
+  asOf?: string;
   /** Mínima e máxima de 52 semanas (centavos), se a bolsa informou. */
   low52?: Cents;
   high52?: Cents;
@@ -25,6 +27,10 @@ export interface Quote {
   lastDividendAt?: string;
   /** Fechamentos recentes (centavos), do mais antigo ao mais novo, para a linha do gráfico. */
   closes?: Cents[];
+  /** Variação (%) do preço atual contra o fechamento de ~30 dias atrás, se o histórico cobriu o período. */
+  change1mPct?: number;
+  /** Variação (%) do preço atual contra o fechamento de ~12 meses atrás, se o histórico cobriu o período. */
+  change12mPct?: number;
   type: "stock" | "fund" | "bdr" | "other";
 }
 
@@ -52,6 +58,24 @@ export function periodChangePct(closes?: Cents[]): number | undefined {
   return (100 * (closes[closes.length - 1] - closes[0])) / closes[0];
 }
 
+/** Um fechamento datado ("YYYY-MM-DD", horário de Brasília) em centavos. */
+export interface DatedClose {
+  date: string;
+  close: Cents;
+}
+
+/**
+ * Variação (%) do preço atual contra o último fechamento de pelo menos `days` dias atrás.
+ * Sem fechamento tão antigo no histórico, não há número (não estimamos).
+ */
+export function changeSince(history: DatedClose[] | undefined, price: Cents, days: number, now = new Date()): number | undefined {
+  if (!history?.length || !price) return undefined;
+  const cutoff = todayBR(new Date(now.getTime() - days * 86_400_000));
+  const base = history.filter((h) => h.close > 0 && h.date <= cutoff).sort((a, b) => (a.date < b.date ? -1 : 1)).pop();
+  if (!base) return undefined;
+  return (100 * (price - base.close)) / base.close;
+}
+
 export const RULES = {
   /** Paga bem: dividendos dos últimos 12 meses de pelo menos 6% do preço. */
   minYieldPct: 6,
@@ -59,6 +83,10 @@ export const RULES = {
   minBelowHighPct: 15,
   /** Barata pelo lucro: P/L positivo e até 12 (quando informado). */
   maxPe: 12,
+  /** "Cresceu no ano": preço acima do de 12 meses atrás. */
+  minGrowth12mPct: 0,
+  /** "Caiu no mês": pelo menos 15% abaixo do preço de 30 dias atrás. */
+  minDrop1mPct: 15,
 };
 
 export interface Screened {
@@ -93,6 +121,38 @@ export function screenDividendDips(quotes: Quote[]): Screened[] {
   return out.sort((a, b) => b.score - a.score || b.yieldPct - a.yieldPct);
 }
 
+export interface GrowthDip {
+  quote: Quote;
+  change12mPct: number;
+  change1mPct: number;
+  reasons: string[];
+}
+
+/**
+ * Filtro "cresceu no ano, caiu no mês" (critério do Bruno): preço acima do de 12 meses atrás
+ * E pelo menos 15% abaixo do de 30 dias atrás. Quem não tem 1 ano de histórico fica de fora.
+ * Ordem: maior queda do mês primeiro.
+ */
+export function screenGrowthDips(quotes: Quote[]): GrowthDip[] {
+  const out: GrowthDip[] = [];
+  for (const q of quotes) {
+    if (q.change12mPct === undefined || q.change1mPct === undefined) continue;
+    if (q.change12mPct <= RULES.minGrowth12mPct || q.change1mPct > -RULES.minDrop1mPct) continue;
+    out.push({
+      quote: q,
+      change12mPct: q.change12mPct,
+      change1mPct: q.change1mPct,
+      reasons: [`subiu ${q.change12mPct.toFixed(0)}% em 12 meses`, `caiu ${Math.abs(q.change1mPct).toFixed(0)}% nos últimos 30 dias`],
+    });
+  }
+  return out.sort((a, b) => a.change1mPct - b.change1mPct);
+}
+
+/** Quantos papéis do universo tinham histórico de 12 meses (para dizer na tela quando faltou). */
+export function withYearHistory(quotes: Quote[]): number {
+  return quotes.filter((q) => q.change12mPct !== undefined).length;
+}
+
 export interface SectorTrend {
   sector: string;
   /** Média da variação do dia das ações do setor (%). */
@@ -120,7 +180,20 @@ export interface IndexQuote {
   name: string;
   value: number;
   dayChangePct: number;
+  asOf?: string;
   closes?: number[];
+}
+
+/** Dia de hoje em Brasília ("YYYY-MM-DD"). */
+export function todayBR(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+/** "hoje" no pregão; fora dele, "fech. 07/11" (último fechamento). */
+export function asOfLabel(asOf: string | undefined, now = new Date()): string {
+  if (!asOf || asOf === todayBR(now)) return "hoje";
+  const [, m, d] = asOf.split("-");
+  return `fech. ${d}/${m}`;
 }
 
 export interface MarketSnapshot {

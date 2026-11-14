@@ -1,19 +1,20 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, CandlestickChart, CreditCard, Download, Eye, EyeOff, Flame, KeyRound, Loader2, Lock, LockOpen, Percent, RefreshCw, Sparkles, TrendingDown, TrendingUp } from "lucide-react";
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, CandlestickChart, Check, CreditCard, Download, Eye, EyeOff, KeyRound, Loader2, Lock, LockOpen, Pencil, Percent, RefreshCw, Sparkles, TrendingDown, TrendingUp, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDerived, useFmt } from "@/lib/client/derived";
 import { api, useStore } from "@/lib/client/store";
 import type { Cents, UserId } from "@/lib/domain/types";
-import { fakeWealth, groupStocks, wealthTotals, type StockGroup, type WealthSnapshot } from "@/lib/domain/wealth";
-import { belowHigh52, movers, periodChangePct, screenDividendDips, sectorTrends, yield12m, type MarketSnapshot, type Quote } from "@/lib/domain/market";
+import { fakeStockCosts, fakeWealth, groupStocks, positionResult, sumResults, wealthTotals, type StockCosts, type StockGroup, type WealthSnapshot } from "@/lib/domain/wealth";
+import { asOfLabel, belowHigh52, movers, periodChangePct, screenDividendDips, screenGrowthDips, sectorTrends, withYearHistory, yield12m, type MarketSnapshot, type Quote } from "@/lib/domain/market";
+import { parseMoneyToCents } from "@/lib/domain/money";
 import { cn } from "@/lib/utils";
 import { PERSON } from "../home/colors";
 import { Card, CardHeader } from "../ui/card";
 import { IconBox } from "../ui/icon-box";
 
-type Data = WealthSnapshot & { market: MarketSnapshot };
+type Data = WealthSnapshot & { market: MarketSnapshot; costs: StockCosts };
 
 interface VaultStatus {
   hasPassword: boolean;
@@ -167,7 +168,7 @@ export function AcoesView() {
           Buscando a carteira e as cotações… (pode levar alguns segundos)
         </Card>
       )}
-      {data && <Stocks data={data} onToast={toast} />}
+      {data && <Stocks data={data} onToast={toast} onCosts={(costs) => setData((d) => (d ? { ...d, costs } : d))} />}
       <p className="px-1 text-xs text-zinc-400">
         A aba tranca sozinha {status.unlockedUntil ? `às ${new Date(status.unlockedUntil).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : "em 10 minutos"}. Só leitura: o Corujinha não movimenta nada.
       </p>
@@ -355,15 +356,31 @@ function Logo({ q, size = "size-9" }: { q: Quote; size?: string }) {
   );
 }
 
-function Stocks({ data: raw, onToast }: { data: Data; onToast: (m: string) => void }) {
+function Stocks({ data: raw, onToast, onCosts }: { data: Data; onToast: (m: string, tone?: "error") => void; onCosts: (c: StockCosts) => void }) {
   const { view, fakeSeed } = useStore();
   const d = useDerived();
-  const data = useMemo(() => (fakeSeed ? { ...fakeWealth(fakeSeed, raw), market: raw.market } : raw), [raw, fakeSeed]);
+  const data = useMemo(() => (fakeSeed ? { ...fakeWealth(fakeSeed, raw), market: raw.market, costs: fakeStockCosts(fakeSeed, raw.costs) } : raw), [raw, fakeSeed]);
+  const costs = data.costs;
+  const saveCost = async (ticker: string, owner: UserId, avgPrice: number | null) => {
+    if (fakeSeed) {
+      onToast("Desligue os valores fictícios para cadastrar o preço de compra.", "error");
+      return false;
+    }
+    try {
+      const r = await api<{ costs: StockCosts }>("/api/patrimonio/compras", { method: "PUT", body: JSON.stringify({ ticker, owner, avgPrice }) });
+      onCosts(r.costs);
+      return true;
+    } catch (e) {
+      onToast((e as Error).message, "error");
+      return false;
+    }
+  };
   const market = data.market;
   const items = useMemo(() => data.items.filter((i) => view === "COUPLE" || i.owner === view), [data.items, view]);
   const cards = useMemo(() => data.cards.filter((c) => view === "COUPLE" || c.owner === view), [data.cards, view]);
   const totals = useMemo(() => wealthTotals(items), [items]);
   const groups = useMemo(() => groupStocks(items), [items]);
+  const results = useMemo(() => sumResults(items.map((p) => positionResult(p, costs))), [items, costs]);
   const fmt = useFmt(totals.total);
   const first = (u: UserId) => d.users[u].name.split(" ")[0];
   const quoteOf = useMemo(() => new Map([...market.held, ...market.universe].map((q) => [q.ticker, q])), [market]);
@@ -373,6 +390,9 @@ function Stocks({ data: raw, onToast }: { data: Data; onToast: (m: string) => vo
   const profitAll = groups.every((g) => g.profit !== undefined) && groups.length ? groups.reduce((s, g) => s + (g.profit ?? 0), 0) : undefined;
   const heldTickers = new Set(groups.map((g) => g.key));
   const screened = useMemo(() => screenDividendDips([...market.universe, ...market.held.filter((q) => !market.universe.some((u) => u.ticker === q.ticker))]), [market]);
+  const watched = useMemo(() => [...market.universe, ...market.held.filter((q) => !market.universe.some((u) => u.ticker === q.ticker))], [market]);
+  const growthDips = useMemo(() => screenGrowthDips(watched), [watched]);
+  const yearCovered = useMemo(() => withYearHistory(watched), [watched]);
   const trends = useMemo(() => sectorTrends(market.universe), [market.universe]);
   const mv = useMemo(() => movers(market.universe, 4), [market.universe]);
 
@@ -412,10 +432,28 @@ function Stocks({ data: raw, onToast }: { data: Data; onToast: (m: string) => vo
               {fmt.privacy ? "100%" : fmt.money(totals.total)}
             </motion.p>
             <div className="mt-4 grid grid-cols-3 gap-3 text-sm">
-              <Stat label="Compramos por" value={paidAll === undefined ? "não informado" : fmt.money(paidAll)} muted={paidAll === undefined} />
+              <Stat
+                label="Compramos por"
+                value={results.cost !== undefined ? fmt.money(results.cost) : paidAll !== undefined ? fmt.money(paidAll) : "cadastre abaixo"}
+                muted={results.cost === undefined && paidAll === undefined}
+              />
+              <Stat
+                label={results.profit !== undefined ? "Lucro ou prejuízo" : profitAll !== undefined ? "Rendimento (banco)" : "Lucro ou prejuízo"}
+                value={
+                  results.profit !== undefined
+                    ? `${fmt.money(results.profit, undefined, { signed: true })}${results.profitPct !== undefined && !fmt.privacy ? ` (${pct(results.profitPct)})` : ""}`
+                    : profitAll !== undefined
+                      ? fmt.money(profitAll, undefined, { signed: true })
+                      : "falta o preço de compra"
+                }
+                tone={results.profit !== undefined ? tone(results.profit) : profitAll !== undefined ? tone(profitAll) : undefined}
+                muted={results.profit === undefined && profitAll === undefined}
+              />
               <Stat label="Papéis diferentes" value={String(groups.length)} />
-              <Stat label="Rendimento (banco)" value={profitAll === undefined ? "não informado" : fmt.money(profitAll, undefined, { signed: true })} tone={profitAll !== undefined ? tone(profitAll) : undefined} muted={profitAll === undefined} />
             </div>
+            {results.cost === undefined && groups.length > 0 && (
+              <p className="mt-2 text-[11px] text-zinc-500">Para ver o lucro de tudo, cadastre o preço médio de compra de cada ação (lápis em cada linha).</p>
+            )}
             {view === "COUPLE" && totals.total > 0 && (
               <div className="mt-5">
                 <div className="flex h-2.5 overflow-hidden rounded-full bg-zinc-100">
@@ -438,12 +476,12 @@ function Stocks({ data: raw, onToast }: { data: Data; onToast: (m: string) => vo
         </Card>
 
         <Card>
-          <CardHeader title="Bolsa hoje" subtitle={market.configured ? "Ibovespa, últimos 3 meses" : "Cotações desligadas"} />
+          <CardHeader title={asOfLabel(market.ibov?.asOf) === "hoje" ? "Bolsa hoje" : "Bolsa (último fechamento)"} subtitle={market.configured ? "Ibovespa, últimos 3 meses" : "Cotações desligadas"} />
           {market.ibov ? (
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-2xl font-bold text-zinc-900">{market.ibov.value.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}</p>
-                <p className={cn("text-sm font-semibold", tone(market.ibov.dayChangePct))}>{pct(market.ibov.dayChangePct, 2)} hoje</p>
+                <p className={cn("text-sm font-semibold", tone(market.ibov.dayChangePct))}>{pct(market.ibov.dayChangePct, 2)} {asOfLabel(market.ibov.asOf)}</p>
                 {periodChangePct(market.ibov.closes) !== undefined && (
                   <p className="text-xs text-zinc-500">{pct(periodChangePct(market.ibov.closes)!)} em 3 meses</p>
                 )}
@@ -479,7 +517,7 @@ function Stocks({ data: raw, onToast }: { data: Data; onToast: (m: string) => vo
         {groups.length ? (
           <ul className="divide-y divide-zinc-100">
             {groups.map((g) => (
-              <HoldingRow key={g.key} group={g} quote={quoteOf.get(g.key)} money={fmt.money} privacy={fmt.privacy} couple={view === "COUPLE"} nameOf={first} />
+              <HoldingRow key={g.key} group={g} quote={quoteOf.get(g.key)} costs={costs} onSave={saveCost} money={fmt.money} privacy={fmt.privacy} couple={view === "COUPLE"} nameOf={first} />
             ))}
           </ul>
         ) : (
@@ -510,7 +548,7 @@ function Stocks({ data: raw, onToast }: { data: Data; onToast: (m: string) => vo
                     </div>
                     <div className="text-right">
                       <p className="text-sm font-semibold text-zinc-900">{fmt.privacy ? "•••" : fmt.money(q.price)}</p>
-                      <p className={cn("text-xs font-semibold", tone(q.dayChangePct))}>{pct(q.dayChangePct)} hoje</p>
+                      <p className={cn("text-xs font-semibold", tone(q.dayChangePct))}>{pct(q.dayChangePct)} {asOfLabel(q.asOf)}</p>
                     </div>
                   </div>
                   <div className="mt-2 flex items-center gap-2">
@@ -526,6 +564,59 @@ function Stocks({ data: raw, onToast }: { data: Data; onToast: (m: string) => vo
             </ul>
           ) : (
             <p className="text-sm text-zinc-500">{market.universe.length ? "Nenhum papel das maiores empresas bate as duas regras hoje." : "Sem cotações agora."}</p>
+          )}
+          <p className="mt-3 text-[11px] text-zinc-400">É só um filtro com números da bolsa, não é recomendação. Antes de investir, olhe a empresa com calma.</p>
+        </Card>
+      )}
+
+      {/* Filtro do Bruno: cresceu no ano, caiu no mês */}
+      {market.configured && (
+        <Card>
+          <CardHeader
+            icon={<IconBox><TrendingUp /></IconBox>}
+            title="Cresceram no ano, mas caíram no mês"
+            subtitle={`Filtro por regras: preço acima do de 12 meses atrás e pelo menos 15% abaixo do de 30 dias atrás · ${market.universe.length} maiores da bolsa + nossa carteira`}
+          />
+          {growthDips.length ? (
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {growthDips.map(({ quote: q, change12mPct, change1mPct, reasons }) => (
+                <li key={q.ticker} className="rounded-2xl border border-zinc-100 p-3">
+                  <div className="flex items-center gap-3">
+                    <Logo q={q} />
+                    <div className="min-w-0 flex-1">
+                      <p className="flex items-center gap-2 text-sm font-semibold text-zinc-900">
+                        {q.ticker}
+                        {heldTickers.has(q.ticker) && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">na carteira</span>}
+                      </p>
+                      <p className="truncate text-xs text-zinc-500">{q.name}{q.sector ? ` · ${q.sector}` : ""}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm font-semibold text-zinc-900">{fmt.privacy ? "•••" : fmt.money(q.price)}</p>
+                      <p className={cn("text-xs font-semibold", tone(q.dayChangePct))}>{pct(q.dayChangePct)} {asOfLabel(q.asOf)}</p>
+                    </div>
+                  </div>
+                  <div className="mt-2 flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700"><TrendingUp className="size-3" />{pct(change12mPct)} em 12 meses</span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700"><TrendingDown className="size-3" />{pct(change1mPct)} em 30 dias</span>
+                    <Spark values={q.closes} className="ml-auto h-6 w-[80px]" />
+                  </div>
+                  <ul className="mt-2 list-disc pl-4 text-[11px] text-zinc-500">
+                    {reasons.map((r) => <li key={r}>{r}</li>)}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-zinc-500">
+              {!watched.length
+                ? "Sem cotações agora."
+                : !yearCovered
+                  ? "A bolsa não mandou 1 ano de histórico para estes papéis, então não dá para aplicar o filtro."
+                  : "Nenhum papel observado bate as duas regras hoje."}
+            </p>
+          )}
+          {yearCovered > 0 && yearCovered < watched.length && (
+            <p className="mt-2 text-[11px] text-zinc-400">{watched.length - yearCovered} papel(is) sem 1 ano de histórico ficaram de fora.</p>
           )}
           <p className="mt-3 text-[11px] text-zinc-400">É só um filtro com números da bolsa, não é recomendação. Antes de investir, olhe a empresa com calma.</p>
         </Card>
@@ -591,7 +682,7 @@ function Stocks({ data: raw, onToast }: { data: Data; onToast: (m: string) => vo
 
       <p className="px-1 text-xs text-zinc-400">
         {data.demo ? "Dados de exemplo (modo demonstração)." : `Carteira: ${data.institutions.map((i) => i.name).join(", ")} via Open Finance.`}
-        {market.configured && !data.demo ? " Cotações: brapi.dev (B3), com até 15 min de atraso." : ""} Nada daqui fica salvo no Corujinha.
+        {market.configured && !data.demo ? " Cotações: brapi.dev (B3), com até 15 min de atraso; à noite e no fim de semana vale o último fechamento." : ""} Só o preço de compra que vocês cadastram fica salvo (criptografado, junto com a senha da aba).
       </p>
     </>
   );
@@ -614,6 +705,8 @@ function Stat({ label, value, tone: t, muted }: { label: string; value: string; 
 function HoldingRow({
   group: g,
   quote: q,
+  costs,
+  onSave,
   money,
   privacy,
   couple,
@@ -621,6 +714,8 @@ function HoldingRow({
 }: {
   group: StockGroup;
   quote?: Quote;
+  costs: StockCosts;
+  onSave: (ticker: string, owner: UserId, avgPrice: number | null) => Promise<boolean>;
   money: (c: number, b?: number, o?: { signed?: boolean }) => string;
   privacy: boolean;
   couple: boolean;
@@ -628,6 +723,8 @@ function HoldingRow({
 }) {
   const owners = new Set(g.positions.map((p) => p.owner));
   const shared = couple && owners.size > 1;
+  const res = g.positions.map((p) => positionResult(p, costs));
+  const total = sumResults(res);
   const y = q ? yield12m(q) : undefined;
   const b = q ? belowHigh52(q) : undefined;
   const cell = (label: string, v?: Cents, opts?: { signed?: boolean; tone?: string }) => (
@@ -664,14 +761,23 @@ function HoldingRow({
         <Spark values={q?.closes} className="hidden sm:block" />
         <div className="text-right">
           <p className="text-sm font-semibold text-zinc-900">{money(g.balance)}</p>
-          {q && <p className={cn("text-xs font-semibold", tone(q.dayChangePct))}>{pct(q.dayChangePct)} hoje</p>}
+          {q && <p className={cn("text-xs font-semibold", tone(q.dayChangePct))}>{pct(q.dayChangePct)} {asOfLabel(q.asOf)}</p>}
         </div>
       </div>
       <div className="mt-2 grid grid-cols-2 gap-2 pl-12 sm:grid-cols-4">
-        {cell("Compramos por", g.paid)}
+        {cell(total.cost !== undefined ? "Compramos por (cadastrado)" : "Compramos por (banco)", total.cost ?? g.paid)}
         {cell("Vale hoje (banco)", g.balance)}
-        {cell("Preço de cada (banco)", g.unitPrice)}
-        {cell("Preço na bolsa agora", q?.price)}
+        {total.profit !== undefined ? (
+          <div className="rounded-xl bg-zinc-50 px-2.5 py-1.5">
+            <p className="text-[10px] text-zinc-500">Lucro ou prejuízo</p>
+            <p className={cn("text-xs font-semibold", tone(total.profit))}>
+              {privacy ? "•••" : `${money(total.profit, undefined, { signed: true })}${total.profitPct !== undefined ? ` (${pct(total.profitPct)})` : ""}`}
+            </p>
+          </div>
+        ) : (
+          cell("Preço de cada (banco)", g.unitPrice)
+        )}
+        {cell(q && asOfLabel(q.asOf) !== "hoje" ? `Bolsa (${asOfLabel(q.asOf)})` : "Preço na bolsa agora", q?.price)}
       </div>
       {q && (
         <div className="mt-2 flex flex-wrap items-center gap-2 pl-12 text-[11px]">
@@ -692,21 +798,98 @@ function HoldingRow({
           {q.lastDividendAt && <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-zinc-600">último dividendo {q.lastDividendAt.split("-").reverse().join("/")}</span>}
         </div>
       )}
-      {shared && (
-        <ul className="mt-2 space-y-1 pl-12">
-          {g.positions.map((p) => (
-            <li key={p.id} className="flex items-center gap-2 text-xs text-zinc-600">
-              <span className="size-2 rounded-full" style={{ background: PERSON[p.owner].bg }} />
-              <span className="flex-1">
-                {nameOf(p.owner)}
-                {p.quantity !== undefined ? ` · ${qty(p.quantity)}` : ""}
-                {p.paid !== undefined && !privacy ? ` · comprou por ${money(p.paid)}` : ""}
-              </span>
-              <span className="font-semibold text-zinc-800">{money(p.balance)}</span>
-            </li>
-          ))}
-        </ul>
+      <ul className="mt-2 space-y-1.5 pl-12">
+        {g.positions.map((p, i) => (
+          <PositionLine key={p.id} ticker={g.key} owner={p.owner} name={nameOf(p.owner)} quantity={p.quantity} balance={p.balance} bankPaid={p.paid} result={res[i]} onSave={onSave} money={money} privacy={privacy} />
+        ))}
+      </ul>
+    </li>
+  );
+}
+
+/** Uma pessoa dentro do papel: quantidade, preço médio que ela cadastrou (editável) e o lucro. */
+function PositionLine({
+  ticker,
+  owner,
+  name,
+  quantity,
+  balance,
+  bankPaid,
+  result,
+  onSave,
+  money,
+  privacy,
+}: {
+  ticker: string;
+  owner: UserId;
+  name: string;
+  quantity?: number;
+  balance: Cents;
+  bankPaid?: Cents;
+  result: ReturnType<typeof positionResult>;
+  onSave: (ticker: string, owner: UserId, avgPrice: number | null) => Promise<boolean>;
+  money: (c: number, b?: number, o?: { signed?: boolean }) => string;
+  privacy: boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [raw, setRaw] = useState("");
+  const [busy, setBusy] = useState(false);
+  const open = () => {
+    setRaw(result.avgPrice !== undefined ? (result.avgPrice / 100).toFixed(2).replace(".", ",") : "");
+    setEditing(true);
+  };
+  const save = async () => {
+    const v = raw.trim() === "" ? null : parseMoneyToCents(raw);
+    if (v !== null && (v === null || v <= 0)) return;
+    setBusy(true);
+    const ok = await onSave(ticker, owner, v);
+    setBusy(false);
+    if (ok) setEditing(false);
+  };
+  return (
+    <li className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-600">
+      <span className="size-2 rounded-full" style={{ background: PERSON[owner].bg }} />
+      <span className="font-medium text-zinc-800">{name}</span>
+      {quantity !== undefined && <span>· {qty(quantity)}</span>}
+      {editing ? (
+        <span className="inline-flex items-center gap-1">
+          <span>· preço médio R$</span>
+          <input
+            autoFocus
+            inputMode="decimal"
+            value={raw}
+            onChange={(e) => setRaw(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void save();
+              if (e.key === "Escape") setEditing(false);
+            }}
+            placeholder="0,00"
+            className="h-7 w-24 rounded-lg border border-zinc-300 px-2 text-xs text-zinc-900 outline-none focus:border-zinc-900"
+            aria-label={`Preço médio de compra de ${ticker} (${name})`}
+          />
+          <button type="button" aria-label="Salvar" className="inline-flex size-7 items-center justify-center rounded-full bg-zinc-900 text-white disabled:opacity-60" disabled={busy} onClick={() => void save()}>
+            {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
+          </button>
+          <button type="button" aria-label="Cancelar" className="inline-flex size-7 items-center justify-center rounded-full border border-zinc-300 text-zinc-600" onClick={() => setEditing(false)}>
+            <X className="size-3.5" />
+          </button>
+        </span>
+      ) : (
+        <button type="button" className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 font-medium text-zinc-700 hover:bg-zinc-200" onClick={open} title="Cadastrar o preço médio pago por papel">
+          <Pencil className="size-3" />
+          {result.avgPrice !== undefined ? (privacy ? "preço médio •••" : `preço médio ${money(result.avgPrice)}`) : "cadastrar preço de compra"}
+        </button>
       )}
+      {!editing && result.avgPrice === undefined && bankPaid !== undefined && !privacy && <span className="text-zinc-400">(banco: comprou por {money(bankPaid)})</span>}
+      {!editing && result.avgPrice !== undefined && quantity === undefined && <span className="text-zinc-400">(sem a quantidade do banco, não dá para calcular o lucro)</span>}
+      <span className="ml-auto text-right">
+        <span className="font-semibold text-zinc-800">{money(balance)}</span>
+        {result.profit !== undefined && (
+          <span className={cn("ml-2 font-semibold", tone(result.profit))}>
+            {privacy ? "" : `${money(result.profit, undefined, { signed: true })}${result.profitPct !== undefined ? ` (${pct(result.profitPct)})` : ""}`}
+          </span>
+        )}
+      </span>
     </li>
   );
 }
