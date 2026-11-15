@@ -1,7 +1,7 @@
 import "server-only";
 import { auth } from "@/auth";
 import type { UserId } from "../domain/types";
-import { isDemoMode, userIdForEmail } from "./env";
+import { isDemoMode, isLockedDeployment, userIdForEmail } from "./env";
 
 export interface Viewer {
   userId: UserId;
@@ -15,6 +15,7 @@ export interface Viewer {
 /** Quem está usando o app. No modo demo (sem credenciais), é sempre o USER_A. */
 export async function getViewer(): Promise<Viewer | null> {
   if (isDemoMode()) return { userId: "USER_A", email: null, image: null, demo: true };
+  if (isLockedDeployment()) return null;
   const session = await auth();
   const email = session?.user?.email ?? null;
   const userId = userIdForEmail(email);

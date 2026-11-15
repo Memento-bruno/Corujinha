@@ -1,7 +1,7 @@
 import { ShieldCheck } from "lucide-react";
 import { redirect } from "next/navigation";
 import { signIn } from "@/auth";
-import { isDemoMode } from "@/lib/server/env";
+import { isDemoMode, isLockedDeployment } from "@/lib/server/env";
 import { getViewer } from "@/lib/server/session";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +10,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (isDemoMode()) redirect("/");
   if (await getViewer()) redirect("/");
   const { error } = await searchParams;
+  const locked = isLockedDeployment();
   return (
     <main className="flex min-h-dvh items-center justify-center p-4">
       <div className="w-full max-w-sm rounded-3xl border border-slate-100 bg-white p-6 text-center shadow-soft">
@@ -24,6 +25,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             {error === "AccessDenied" ? "Esta conta Google não tem acesso ao Corujinha." : "Não foi possível entrar. Tente de novo."}
           </p>
         )}
+        {locked ? (
+          <p className="mt-6 rounded-2xl bg-amber-50 px-3 py-3 text-sm text-amber-800">
+            O app está trancado: falta configurar o login do Google na Vercel. Ninguém consegue entrar até isso ser
+            corrigido.
+          </p>
+        ) : (
         <form
           className="mt-6"
           action={async () => {
@@ -41,6 +48,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             Entrar com Google
           </button>
         </form>
+        )}
         <p className="mt-5 flex items-center justify-center gap-1.5 text-xs text-zinc-400">
           <ShieldCheck className="size-3.5" /> Acesso restrito a 2 contas autorizadas
         </p>

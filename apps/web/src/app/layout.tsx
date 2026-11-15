@@ -7,7 +7,10 @@ export const metadata: Metadata = {
   description: "Faturas de cartão do casal, divisão e encontro de contas.",
   applicationName: "Corujinha",
   appleWebApp: { capable: true, title: "Corujinha", statusBarStyle: "default" },
-  robots: { index: false, follow: false },
+  robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
+  // Ícone da tela de início do iPhone (o Safari não usa o manifest para isso).
+  icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {

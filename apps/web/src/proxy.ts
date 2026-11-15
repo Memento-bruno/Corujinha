@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { isDemoMode } from "@/lib/server/env";
+import { isDemoMode, isLockedDeployment } from "@/lib/server/env";
 
 /**
  * Proteção de rotas: sem sessão válida de um dos dois e-mails autorizados,
@@ -10,6 +10,11 @@ import { isDemoMode } from "@/lib/server/env";
 export default auth((req) => {
   if (isDemoMode()) return NextResponse.next();
   const { pathname } = req.nextUrl;
+  // Publicado sem login configurado: tudo trancado (só a tela de login, que avisa isso).
+  if (isLockedDeployment() && !pathname.startsWith("/login") && pathname !== "/robots.txt") {
+    if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+    return NextResponse.redirect(new URL("/login", req.nextUrl.origin));
+  }
   const isPublic =
     pathname.startsWith("/login") ||
     pathname === "/privacidade" ||
@@ -20,6 +25,7 @@ export default auth((req) => {
     pathname === "/api/cron/lembretes" ||
     pathname === "/api/cron/copia" ||
     pathname === "/manifest.webmanifest" ||
+    pathname === "/robots.txt" ||
     pathname === "/sw.js";
   if (isPublic) return NextResponse.next();
   const userId = (req.auth?.user as { userId?: string } | undefined)?.userId;
