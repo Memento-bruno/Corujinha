@@ -124,8 +124,18 @@ export function storageMode(): StorageMode {
   return isAuthConfigured() && isDriveConfigured() ? "drive" : "local";
 }
 
+/**
+ * Modo demo (sem login, dados de exemplo) só existe no PC de quem desenvolve.
+ * Publicado na Vercel, NUNCA: se faltar alguma variável do login, o app fica trancado
+ * em vez de abrir para qualquer pessoa com o link.
+ */
 export function isDemoMode(): boolean {
-  return !isAuthConfigured();
+  return !isAuthConfigured() && !process.env.VERCEL;
+}
+
+/** Publicado sem o login configurado: ninguém entra até as variáveis do Google voltarem. */
+export function isLockedDeployment(): boolean {
+  return Boolean(process.env.VERCEL) && !isAuthConfigured();
 }
 
 /** Mapeia o e-mail Google para USER_A/USER_B. Retorna null para qualquer outro e-mail. */

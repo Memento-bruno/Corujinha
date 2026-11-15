@@ -1,6 +1,6 @@
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
-import { env, isAuthConfigured, userIdForEmail } from "@/lib/server/env";
+import { env, isDemoMode, userIdForEmail } from "@/lib/server/env";
 
 /**
  * Auth.js v5 com APENAS o provedor Google.
@@ -8,9 +8,10 @@ import { env, isAuthConfigured, userIdForEmail } from "@/lib/server/env";
  * ALLOWED_USER_EMAIL_1 ou ALLOWED_USER_EMAIL_2. Qualquer outra conta é recusada no callback signIn.
  */
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  // Sem AUTH_SECRET o Auth.js não sobe; no modo demo usamos um segredo descartável
-  // (nenhuma sessão é criada no modo demo, pois o login nem é exibido).
-  secret: env.authSecret ?? (isAuthConfigured() ? undefined : "corujinha-demo-mode-no-login"),
+  // Sem AUTH_SECRET o Auth.js não sobe; no modo demo (só no PC) usamos um segredo descartável.
+  // Publicado, nunca: esse texto está no código público e serviria para forjar uma sessão.
+  // Sem AUTH_SECRET na Vercel o app fica trancado, e um segredo aleatório (que ninguém conhece) evita erro 500.
+  secret: env.authSecret ?? (isDemoMode() ? "corujinha-demo-mode-no-login" : crypto.randomUUID() + crypto.randomUUID()),
   trustHost: true,
   session: { strategy: "jwt", maxAge: 60 * 60 * 24 * 14 },
   providers: [
