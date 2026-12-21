@@ -1,15 +1,261 @@
 @import "tailwindcss";
 
+/*
+ * Paleta Corujinha (dez/2026)
+ *   Raven Black   #0B0B0B  primária (textos, botões, menu)
+ *   Powder Blue   #B9E2F5  secundária
+ *   Pale Pine     #FDEFD6  terciária / "brancos" (cartões)
+ *   Soft Blue     #B6DFED  cor leve
+ *   Midnight Navy #002941  cor pesada (links, gráficos, destaque azul)
+ *   Poppy Red     #E41C24  destaques e tudo que é NEGATIVO
+ * Regra do Bruno: azuis = positivo, Poppy Red = negativo.
+ * As escalas do Tailwind são redefinidas abaixo para que as classes que o app já usa
+ * (zinc, emerald, rose...) caiam nessas cores sem precisar mexer em cada tela.
+ */
 @theme {
   --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --color-app: #f4f5f7;
-  --color-brand-50: #eef0ff;
-  --color-brand-100: #e0e3ff;
-  --color-brand-400: #8b8ff5;
-  --color-brand-500: #6c6ff0;
-  --color-brand-600: #5b5bd6;
-  --shadow-soft: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.03);
-  --shadow-float: 0 10px 30px -10px rgba(16, 24, 40, 0.25), 0 4px 10px -4px rgba(16, 24, 40, 0.08);
+
+  --color-raven: #0b0b0b;
+  --color-powder: #b9e2f5;
+  --color-pine: #fdefd6;
+  --color-soft: #b6dfed;
+  --color-navy: #002941;
+  --color-poppy: #e41c24;
+
+  /* Fundo do app e "brancos" */
+  --color-app: #f3e2c2;
+  --color-white: #fdefd6;
+  --color-black: #0b0b0b;
+
+  /* Neutros: do Pale Pine ao Raven Black */
+  --color-zinc-50: #fbf2e1;
+  --color-zinc-100: #f2e3c8;
+  --color-zinc-200: #e6d4b5;
+  --color-zinc-300: #cdbd9f;
+  --color-zinc-400: #9d9383;
+  --color-zinc-500: #6c665e;
+  --color-zinc-600: #4d4944;
+  --color-zinc-700: #34322f;
+  --color-zinc-800: #1d1c1b;
+  --color-zinc-900: #0b0b0b;
+  --color-zinc-950: #050505;
+
+  /* Azuis (Powder / Soft / Midnight Navy) — positivo, links, marca */
+  --color-blue-50: #eef8fc;
+  --color-blue-100: #dbf0f9;
+  --color-blue-200: #b9e2f5;
+  --color-blue-300: #8fcbe6;
+  --color-blue-400: #5aa9cf;
+  --color-blue-500: #2d7faa;
+  --color-blue-600: #145c84;
+  --color-blue-700: #0a4566;
+  --color-blue-800: #003453;
+  --color-blue-900: #002941;
+  --color-blue-950: #001a2a;
+
+  /* Poppy Red — negativo e alertas */
+  --color-red-50: #fdeced;
+  --color-red-100: #fad4d5;
+  --color-red-200: #f5aaad;
+  --color-red-300: #ef7c81;
+  --color-red-400: #ea4d53;
+  --color-red-500: #e41c24;
+  --color-red-600: #c8141c;
+  --color-red-700: #a01016;
+  --color-red-800: #7a0c11;
+  --color-red-900: #55080c;
+  --color-red-950: #3a0508;
+
+  --color-brand-50: var(--color-blue-50);
+  --color-brand-100: var(--color-blue-200);
+  --color-brand-400: var(--color-blue-400);
+  --color-brand-500: var(--color-blue-800);
+  --color-brand-600: var(--color-blue-900);
+
+  --shadow-soft: 0 1px 2px rgba(0, 41, 65, 0.05), 0 1px 3px rgba(0, 41, 65, 0.04);
+  --shadow-float: 0 10px 30px -10px rgba(0, 41, 65, 0.3), 0 4px 10px -4px rgba(0, 41, 65, 0.1);
+}
+
+@theme {
+  --color-slate-50: #f1f6f9;
+  --color-slate-100: #e2ecf2;
+  --color-slate-200: #c9dae4;
+  --color-slate-300: #a6bfcd;
+  --color-slate-400: #7895a6;
+  --color-slate-500: #516d7e;
+  --color-slate-600: #385365;
+  --color-slate-700: #213d50;
+  --color-slate-800: #0e3149;
+  --color-slate-900: #002941;
+  --color-slate-950: #001a2a;
+}
+
+@theme {
+  --color-emerald-50: var(--color-blue-50);
+  --color-emerald-100: var(--color-blue-100);
+  --color-emerald-200: var(--color-blue-200);
+  --color-emerald-300: var(--color-blue-300);
+  --color-emerald-400: var(--color-blue-400);
+  --color-emerald-500: var(--color-blue-500);
+  --color-emerald-600: var(--color-blue-600);
+  --color-emerald-700: var(--color-blue-700);
+  --color-emerald-800: var(--color-blue-800);
+  --color-emerald-900: var(--color-blue-900);
+  --color-emerald-950: var(--color-blue-950);
+  --color-green-50: var(--color-blue-50);
+  --color-green-100: var(--color-blue-100);
+  --color-green-200: var(--color-blue-200);
+  --color-green-300: var(--color-blue-300);
+  --color-green-400: var(--color-blue-400);
+  --color-green-500: var(--color-blue-500);
+  --color-green-600: var(--color-blue-600);
+  --color-green-700: var(--color-blue-700);
+  --color-green-800: var(--color-blue-800);
+  --color-green-900: var(--color-blue-900);
+  --color-green-950: var(--color-blue-950);
+  --color-teal-50: var(--color-blue-50);
+  --color-teal-100: var(--color-blue-100);
+  --color-teal-200: var(--color-blue-200);
+  --color-teal-300: var(--color-blue-300);
+  --color-teal-400: var(--color-blue-400);
+  --color-teal-500: var(--color-blue-500);
+  --color-teal-600: var(--color-blue-600);
+  --color-teal-700: var(--color-blue-700);
+  --color-teal-800: var(--color-blue-800);
+  --color-teal-900: var(--color-blue-900);
+  --color-teal-950: var(--color-blue-950);
+  --color-sky-50: var(--color-blue-50);
+  --color-sky-100: var(--color-blue-100);
+  --color-sky-200: var(--color-blue-200);
+  --color-sky-300: var(--color-blue-300);
+  --color-sky-400: var(--color-blue-400);
+  --color-sky-500: var(--color-blue-500);
+  --color-sky-600: var(--color-blue-600);
+  --color-sky-700: var(--color-blue-700);
+  --color-sky-800: var(--color-blue-800);
+  --color-sky-900: var(--color-blue-900);
+  --color-sky-950: var(--color-blue-950);
+  --color-indigo-50: var(--color-blue-50);
+  --color-indigo-100: var(--color-blue-100);
+  --color-indigo-200: var(--color-blue-200);
+  --color-indigo-300: var(--color-blue-300);
+  --color-indigo-400: var(--color-blue-400);
+  --color-indigo-500: var(--color-blue-500);
+  --color-indigo-600: var(--color-blue-600);
+  --color-indigo-700: var(--color-blue-700);
+  --color-indigo-800: var(--color-blue-800);
+  --color-indigo-900: var(--color-blue-900);
+  --color-indigo-950: var(--color-blue-950);
+  --color-violet-50: var(--color-blue-50);
+  --color-violet-100: var(--color-blue-100);
+  --color-violet-200: var(--color-blue-200);
+  --color-violet-300: var(--color-blue-300);
+  --color-violet-400: var(--color-blue-400);
+  --color-violet-500: var(--color-blue-500);
+  --color-violet-600: var(--color-blue-600);
+  --color-violet-700: var(--color-blue-700);
+  --color-violet-800: var(--color-blue-800);
+  --color-violet-900: var(--color-blue-900);
+  --color-violet-950: var(--color-blue-950);
+  --color-purple-50: var(--color-blue-50);
+  --color-purple-100: var(--color-blue-100);
+  --color-purple-200: var(--color-blue-200);
+  --color-purple-300: var(--color-blue-300);
+  --color-purple-400: var(--color-blue-400);
+  --color-purple-500: var(--color-blue-500);
+  --color-purple-600: var(--color-blue-600);
+  --color-purple-700: var(--color-blue-700);
+  --color-purple-800: var(--color-blue-800);
+  --color-purple-900: var(--color-blue-900);
+  --color-purple-950: var(--color-blue-950);
+  --color-cyan-50: var(--color-blue-50);
+  --color-cyan-100: var(--color-blue-100);
+  --color-cyan-200: var(--color-blue-200);
+  --color-cyan-300: var(--color-blue-300);
+  --color-cyan-400: var(--color-blue-400);
+  --color-cyan-500: var(--color-blue-500);
+  --color-cyan-600: var(--color-blue-600);
+  --color-cyan-700: var(--color-blue-700);
+  --color-cyan-800: var(--color-blue-800);
+  --color-cyan-900: var(--color-blue-900);
+  --color-cyan-950: var(--color-blue-950);
+  --color-lime-50: var(--color-blue-50);
+  --color-lime-100: var(--color-blue-100);
+  --color-lime-200: var(--color-blue-200);
+  --color-lime-300: var(--color-blue-300);
+  --color-lime-400: var(--color-blue-400);
+  --color-lime-500: var(--color-blue-500);
+  --color-lime-600: var(--color-blue-600);
+  --color-lime-700: var(--color-blue-700);
+  --color-lime-800: var(--color-blue-800);
+  --color-lime-900: var(--color-blue-900);
+  --color-lime-950: var(--color-blue-950);
+  --color-rose-50: var(--color-red-50);
+  --color-rose-100: var(--color-red-100);
+  --color-rose-200: var(--color-red-200);
+  --color-rose-300: var(--color-red-300);
+  --color-rose-400: var(--color-red-400);
+  --color-rose-500: var(--color-red-500);
+  --color-rose-600: var(--color-red-600);
+  --color-rose-700: var(--color-red-700);
+  --color-rose-800: var(--color-red-800);
+  --color-rose-900: var(--color-red-900);
+  --color-rose-950: var(--color-red-950);
+  --color-pink-50: var(--color-red-50);
+  --color-pink-100: var(--color-red-100);
+  --color-pink-200: var(--color-red-200);
+  --color-pink-300: var(--color-red-300);
+  --color-pink-400: var(--color-red-400);
+  --color-pink-500: var(--color-red-500);
+  --color-pink-600: var(--color-red-600);
+  --color-pink-700: var(--color-red-700);
+  --color-pink-800: var(--color-red-800);
+  --color-pink-900: var(--color-red-900);
+  --color-pink-950: var(--color-red-950);
+  --color-orange-50: var(--color-red-50);
+  --color-orange-100: var(--color-red-100);
+  --color-orange-200: var(--color-red-200);
+  --color-orange-300: var(--color-red-300);
+  --color-orange-400: var(--color-red-400);
+  --color-orange-500: var(--color-red-500);
+  --color-orange-600: var(--color-red-600);
+  --color-orange-700: var(--color-red-700);
+  --color-orange-800: var(--color-red-800);
+  --color-orange-900: var(--color-red-900);
+  --color-orange-950: var(--color-red-950);
+  --color-amber-100: var(--color-zinc-100);
+  --color-amber-200: var(--color-zinc-200);
+  --color-amber-300: var(--color-zinc-300);
+  --color-amber-400: var(--color-zinc-400);
+  --color-amber-500: var(--color-zinc-500);
+  --color-amber-600: var(--color-zinc-600);
+  --color-amber-700: var(--color-zinc-700);
+  --color-amber-800: var(--color-zinc-800);
+  --color-amber-900: var(--color-zinc-900);
+  --color-amber-950: var(--color-zinc-950);
+  --color-amber-50: var(--color-zinc-50);
+  --color-yellow-50: var(--color-zinc-50);
+  --color-yellow-100: var(--color-zinc-100);
+  --color-yellow-200: var(--color-zinc-200);
+  --color-yellow-300: var(--color-zinc-300);
+  --color-yellow-400: var(--color-zinc-400);
+  --color-yellow-500: var(--color-zinc-500);
+  --color-yellow-600: var(--color-zinc-600);
+  --color-yellow-700: var(--color-zinc-700);
+  --color-yellow-800: var(--color-zinc-800);
+  --color-yellow-900: var(--color-zinc-900);
+  --color-yellow-950: var(--color-zinc-950);
+  --color-fuchsia-50: var(--color-red-50);
+  --color-fuchsia-100: var(--color-red-100);
+  --color-fuchsia-200: var(--color-red-200);
+  --color-fuchsia-300: var(--color-red-300);
+  --color-fuchsia-400: var(--color-red-400);
+  --color-fuchsia-500: var(--color-red-500);
+  --color-fuchsia-600: var(--color-red-600);
+  --color-fuchsia-700: var(--color-red-700);
+  --color-fuchsia-800: var(--color-red-800);
+  --color-fuchsia-900: var(--color-red-900);
+  --color-fuchsia-950: var(--color-red-950);
 }
 
 :root {
@@ -19,7 +265,7 @@
 html,
 body {
   background: var(--color-app);
-  color: #18181b;
+  color: #0b0b0b;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -33,10 +279,10 @@ body {
 
 /* Trilho listrado das barras de progresso (como nas referências) */
 .track-striped {
-  background-color: #f4f4f5;
+  background-color: #f2e3c8;
   background-image: repeating-linear-gradient(
     -45deg,
-    rgba(161, 161, 170, 0.18) 0 2px,
+    rgba(0, 41, 65, 0.12) 0 2px,
     transparent 2px 7px
   );
 }

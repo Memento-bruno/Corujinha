@@ -334,7 +334,7 @@ function Spark({ values, className }: { values?: number[]; className?: string })
     <svg viewBox={`0 0 ${w} ${h}`} className={cn("h-8 w-[120px]", className)} aria-hidden>
       <motion.polyline
         fill="none"
-        stroke={up ? "#059669" : "#e11d48"}
+        stroke={up ? "#145c84" : "#e41c24"}
         strokeWidth="2"
         strokeLinejoin="round"
         strokeLinecap="round"

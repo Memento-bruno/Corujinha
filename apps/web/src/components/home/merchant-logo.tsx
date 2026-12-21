@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-const PALETTE = ["#6366f1", "#ec4899", "#10b981", "#f59e0b", "#0ea5e9", "#8b5cf6", "#ef4444", "#14b8a6"];
+const PALETTE = ["#002941", "#2d7faa", "#0b0b0b", "#5aa9cf", "#145c84", "#4d4944", "#0a4566", "#6c665e"];
 
 /** Bloco com a inicial do estabelecimento (não usamos logos de marcas). */
 export function MerchantLogo({ name, className }: { name: string; className?: string }) {

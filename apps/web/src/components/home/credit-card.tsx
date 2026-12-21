@@ -3,10 +3,10 @@ import type { CreditCard } from "@/lib/domain/types";
 import { cn } from "@/lib/utils";
 
 export const CARD_THEMES = [
-  "linear-gradient(115deg, #7468f0 0%, #8fa6f7 28%, #9fd7f2 55%, #c4f1b8 80%, #eef7a6 100%)",
-  "linear-gradient(115deg, #a78bfa 0%, #93c5fd 40%, #a7f3d0 75%, #fde68a 100%)",
-  "linear-gradient(115deg, #f0abfc 0%, #c4b5fd 35%, #93c5fd 70%, #99f6e4 100%)",
-  "linear-gradient(115deg, #6366f1 0%, #60a5fa 35%, #5eead4 70%, #d9f99d 100%)",
+  "linear-gradient(115deg, #8fcbe6 0%, #b6dfed 40%, #dbf0f9 70%, #fdefd6 100%)",
+  "linear-gradient(115deg, #fdefd6 0%, #b9e2f5 55%, #8fcbe6 100%)",
+  "linear-gradient(115deg, #b9e2f5 0%, #fdefd6 50%, #b6dfed 100%)",
+  "linear-gradient(115deg, #5aa9cf 0%, #8fcbe6 35%, #b9e2f5 70%, #fdefd6 100%)",
 ];
 
 function BrandMark({ brand }: { brand: CreditCard["brand"] }) {

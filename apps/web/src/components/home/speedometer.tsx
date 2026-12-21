@@ -1,14 +1,15 @@
-/** Velocímetro de carro em 30 gomos (verde → amarelo → laranja → vermelho), aceso até a porcentagem. */
+/** Velocímetro de carro em 30 gomos (azul claro → azul → vermelho claro → Poppy Red), aceso até a porcentagem. */
 const CX = 120;
 const CY = 118;
 const R = 92;
 const N = 30;
 const GAP = 1.6;
 const STOPS: [number, [number, number, number]][] = [
-  [0, [34, 197, 94]],
-  [0.55, [234, 179, 8]],
-  [0.8, [249, 115, 22]],
-  [1, [220, 38, 38]],
+  [0, [182, 223, 237]],
+  [0.5, [45, 127, 170]],
+  [0.75, [0, 41, 65]],
+  [0.85, [239, 124, 129]],
+  [1, [228, 28, 36]],
 ];
 
 function pt(deg: number, r: number): [number, number] {
@@ -25,7 +26,7 @@ function hue(t: number): string {
       return `rgb(${ca.map((c, j) => Math.round(c + (cb[j] - c) * k)).join(",")})`;
     }
   }
-  return "rgb(220,38,38)";
+  return "rgb(228,28,36)";
 }
 
 /** `shown`: liga a animação (gomos acendendo em sequência e o ponteiro acelerando até o valor). */
@@ -35,7 +36,7 @@ export function Speedometer({ ratio, label, shown = true }: { ratio: number; lab
     const [x0, y0] = pt((i * 180) / N + GAP / 2, R);
     const [x1, y1] = pt(((i + 1) * 180) / N - GAP / 2, R);
     const t = (i + 0.5) / N;
-    return { d: `M${x0.toFixed(2)},${y0.toFixed(2)} A${R},${R} 0 0 1 ${x1.toFixed(2)},${y1.toFixed(2)}`, color: t <= pct && shown ? hue(t) : "#e7e7ec", delay: Math.round(t * 900) };
+    return { d: `M${x0.toFixed(2)},${y0.toFixed(2)} A${R},${R} 0 0 1 ${x1.toFixed(2)},${y1.toFixed(2)}`, color: t <= pct && shown ? hue(t) : "#e6d4b5", delay: Math.round(t * 900) };
   });
   const ticks = [0, 25, 50, 75, 100].map((v) => {
     const [x, y] = pt((v / 100) * 180, R - 26);
@@ -60,7 +61,7 @@ export function Speedometer({ ratio, label, shown = true }: { ratio: number; lab
         />
       ))}
       {ticks.map((t) => (
-        <text key={t.v} x={t.x} y={t.y} textAnchor="middle" fontSize={10} fontWeight={600} fill="#71717a">
+        <text key={t.v} x={t.x} y={t.y} textAnchor="middle" fontSize={10} fontWeight={600} fill="#6c665e">
           {t.v}
         </text>
       ))}
@@ -73,10 +74,10 @@ export function Speedometer({ ratio, label, shown = true }: { ratio: number; lab
           transition: `transform ${0.3 + pct * 0.9}s cubic-bezier(.55,0,.25,1)`,
         }}
       >
-        <path d={`M${CX},${CY - 5} L${CX - 80},${CY - 1} Q${CX - 84},${CY} ${CX - 80},${CY + 1} L${CX},${CY + 5} Z`} fill="#18181b" />
+        <path d={`M${CX},${CY - 5} L${CX - 80},${CY - 1} Q${CX - 84},${CY} ${CX - 80},${CY + 1} L${CX},${CY + 5} Z`} fill="#0b0b0b" />
       </g>
-      <circle cx={CX} cy={CY} r={12} fill="#18181b" />
-      <circle cx={CX} cy={CY} r={5} fill="#fff" />
+      <circle cx={CX} cy={CY} r={12} fill="#0b0b0b" />
+      <circle cx={CX} cy={CY} r={5} fill="#fdefd6" />
     </svg>
   );
 }

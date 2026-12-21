@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
  * (mesma arrumação do computador). Fixo desde o servidor, sem trocar depois. O computador ignora.
  */
 export const viewport: Viewport = {
-  themeColor: "#f4f5f7",
+  themeColor: "#f3e2c2",
   width: 920,
   // Sem escala inicial: o navegador encolhe sozinho até a largura caber na tela.
   initialScale: undefined,

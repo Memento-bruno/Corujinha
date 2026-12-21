@@ -43,7 +43,7 @@ export function MonthStrip() {
     box.scrollTo({ left: Math.max(0, left), behavior: "smooth" });
   }, [d.month, ref]);
   return (
-    <nav aria-label="Escolher mês" className="flex min-w-0 max-w-full gap-1.5 rounded-[18px] border border-[#ebebef] bg-white p-1">
+    <nav aria-label="Escolher mês" className="flex min-w-0 max-w-full gap-1.5 rounded-[18px] border border-[#e6d4b5] bg-white p-1">
       <div
         ref={ref}
         {...drag}
@@ -78,7 +78,7 @@ export function MonthStrip() {
         type="button"
         onClick={() => setMonth(d.openMonth)}
         disabled={d.month === d.openMonth}
-        className="ml-1 flex h-12 shrink-0 items-center rounded-[14px] bg-[#4f52d6] px-3.5 text-sm font-bold text-white transition disabled:bg-zinc-100 disabled:text-zinc-400"
+        className="ml-1 flex h-12 shrink-0 items-center rounded-[14px] bg-[#002941] px-3.5 text-sm font-bold text-white transition disabled:bg-zinc-100 disabled:text-zinc-400"
         title="Voltar para a fatura em aberto"
       >
         Hoje

@@ -403,7 +403,7 @@ export function Purchases({ txs, closed, cardName, onClearCard }: { txs: Transac
 
       {d.suggestedSubscriptions.length > 0 && !closed && (
         <div className="mt-3 flex flex-col gap-2 rounded-2xl bg-indigo-50 p-3 sm:flex-row sm:items-center">
-          <Sparkles className="size-5 shrink-0 text-[#4f52d6]" />
+          <Sparkles className="size-5 shrink-0 text-[#002941]" />
           <p className="flex-1 text-sm text-zinc-700">
             {d.suggestedSubscriptions.map((k) => d.allTxs.find((t) => t.merchantKey === k)?.description ?? k).join(", ")}{" "}
             {d.suggestedSubscriptions.length > 1 ? "aparecem" : "aparece"} todo mês com o mesmo valor. Marcar como assinatura?
@@ -505,7 +505,7 @@ function Row({
     <li
       className={cn(
         "rounded-2xl border transition",
-        open ? "border-zinc-900" : pred ? "border-dashed border-amber-300 bg-amber-50/40" : "border-[#ebebef]",
+        open ? "border-zinc-900" : pred ? "border-dashed border-amber-300 bg-amber-50/40" : "border-[#e6d4b5]",
       )}
     >
       <button onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 p-3 text-left">
@@ -513,7 +513,7 @@ function Row({
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
             <span className="truncate text-[15px] font-semibold">{tx.description}</span>
-            {sub && <Repeat className="size-3.5 shrink-0 text-[#4f52d6]" aria-label="Assinatura" />}
+            {sub && <Repeat className="size-3.5 shrink-0 text-[#002941]" aria-label="Assinatura" />}
           </span>
           <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-500">
             <span className="inline-flex items-center gap-1 rounded-full border border-zinc-200 px-2 py-0.5 font-semibold text-zinc-800">
@@ -523,7 +523,7 @@ function Row({
             </span>
             <span className="truncate">{card}</span>
             {tx.installment && tx.installment.total > 1 && (
-              <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-semibold text-[#4f52d6]">
+              <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-semibold text-[#002941]">
                 Parcela {tx.installment.current} de {tx.installment.total}
               </span>
             )}
@@ -666,7 +666,7 @@ function Row({
                 <Trash2 className="size-4" /> {pred ? "Não prever mais" : "Remover compra"}
               </button>
             )}
-            <button type="button" onClick={onToggle} className="text-sm font-semibold text-[#4f52d6] underline underline-offset-2">
+            <button type="button" onClick={onToggle} className="text-sm font-semibold text-[#002941] underline underline-offset-2">
               Fechar
             </button>
           </div>

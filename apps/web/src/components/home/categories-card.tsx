@@ -28,7 +28,7 @@ export function CategoriesCard() {
   const [ref, shown] = useReveal<HTMLElement>();
   const [mode, setMode] = useState<"donut" | "bars">("donut");
   return (
-    <section ref={ref} aria-labelledby="cat-title" className="min-w-0 flex-[1_1_400px] rounded-3xl border border-[#ebebef] bg-white p-4 sm:p-6">
+    <section ref={ref} aria-labelledby="cat-title" className="min-w-0 flex-[1_1_400px] rounded-3xl border border-[#e6d4b5] bg-white p-4 sm:p-6">
       {/* Título numa linha só; se os botões não couberem ao lado, descem juntos para a linha de baixo. */}
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-3">
         <div className="min-w-0">
@@ -68,7 +68,7 @@ export function CategoriesCard() {
               <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-zinc-100">
                 <div
                   className={`h-full rounded-full ${GROW}`}
-                  style={{ width: shown ? `${(v / top) * 100}%` : "0%", background: over ? "#dc2626" : meta.color, transitionDelay: `${i * 70}ms` }}
+                  style={{ width: shown ? `${(v / top) * 100}%` : "0%", background: over ? "#e41c24" : meta.color, transitionDelay: `${i * 70}ms` }}
                 />
               </div>
               {budget !== undefined && (
@@ -103,7 +103,7 @@ function Donut({ rows, sum, shown, center }: { rows: [CategoryId, number][]; sum
     <div className="mt-5">
       <div className="relative mx-auto size-56">
         <svg viewBox="0 0 180 180" className="size-full -rotate-90" role="img" aria-label={data.map((x) => `${x.name} ${Math.round((x.value / sum) * 100)} por cento`).join(", ")}>
-          <circle cx="90" cy="90" r={R} fill="none" stroke="#f4f4f5" strokeWidth="26" />
+          <circle cx="90" cy="90" r={R} fill="none" stroke="#e6d4b5" strokeWidth="26" />
           {segs.map((x) => (
             <circle
               key={x.key}
@@ -130,7 +130,7 @@ function Donut({ rows, sum, shown, center }: { rows: [CategoryId, number][]; sum
           <li key={x.key} className="flex min-w-0 items-center gap-3 rounded-2xl border border-zinc-100 px-3 py-2">
             <span className="size-2.5 shrink-0 rounded-full" style={{ background: x.color }} aria-hidden />
             <span className="flex-1 truncate text-sm font-medium">{x.name}</span>
-            <span className="tabular rounded-lg bg-[#eef0ff] px-2 py-0.5 text-xs font-bold text-[#4f52d6]">{formatPct(Math.round((x.value / sum) * 1000) / 10)}</span>
+            <span className="tabular rounded-lg bg-[#dbf0f9] px-2 py-0.5 text-xs font-bold text-[#002941]">{formatPct(Math.round((x.value / sum) * 1000) / 10)}</span>
           </li>
         ))}
       </ul>

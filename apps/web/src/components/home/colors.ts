@@ -1,6 +1,6 @@
 import type { UserId } from "@/lib/domain/types";
 
 export const PERSON = {
-  USER_A: { bg: "#4f52d6", fg: "#ffffff" },
-  USER_B: { bg: "#5fd3ad", fg: "#064e3b" },
+  USER_A: { bg: "#002941", fg: "#fdefd6" },
+  USER_B: { bg: "#b9e2f5", fg: "#002941" },
 } satisfies Record<UserId, { bg: string; fg: string }>;
