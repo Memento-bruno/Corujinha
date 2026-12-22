@@ -83,7 +83,7 @@ export function InboxCard() {
   return (
     <section aria-labelledby="inbox-title" className="rounded-3xl border border-[#ebebef] bg-white p-3.5 sm:p-4 sm:px-5">
       <h2 id="inbox-title" className="flex items-center gap-2 text-[15px] font-bold">
-        <CheckCheck className="size-[18px] text-[#4f52d6]" /> Para conferir
+        <CheckCheck className="size-[18px] text-[#002941]" /> Para conferir
       </h2>
       <ul className="mt-2 divide-y divide-zinc-100">
         {lines.slice(0, 6).map((l) => (

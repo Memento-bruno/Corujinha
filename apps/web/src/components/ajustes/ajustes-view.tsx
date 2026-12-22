@@ -607,7 +607,7 @@ export function AjustesView({ signOutAction }: { signOutAction: () => Promise<vo
             </div>
             <div className="flex gap-2">
               {[0, 1, 2, 3].map((t) => (
-                <button type="button" key={t} onClick={() => setNewCard({ ...newCard, theme: t })} className={"h-8 flex-1 rounded-xl border-2 " + (newCard.theme === t ? "border-zinc-900" : "border-transparent")} style={{ background: ["#8fa6f7", "#a7f3d0", "#f0abfc", "#60a5fa"][t] }} aria-label={`Tema ${t + 1}`} />
+                <button type="button" key={t} onClick={() => setNewCard({ ...newCard, theme: t })} className={"h-8 flex-1 rounded-xl border-2 " + (newCard.theme === t ? "border-zinc-900" : "border-transparent")} style={{ background: ["#b6dfed", "#8fcbe6", "#fdefd6", "#5aa9cf"][t] }} aria-label={`Tema ${t + 1}`} />
               ))}
             </div>
             <Button type="submit" className="w-full" disabled={!/^\d{4}$/.test(newCard.last4) || !newCard.nickname.trim()}>Salvar cartão</Button>

@@ -116,7 +116,7 @@ export function CompositionChart() {
       </div>
 
       {focus && (
-        <div className="mt-4 rounded-2xl bg-[#F4F5F7] p-4">
+        <div className="mt-4 rounded-2xl bg-[#f4f6f8] p-4">
           <div className="flex items-baseline justify-between gap-3">
             <span className="text-sm font-bold first-letter:uppercase">
               {monthName(focus.month)}

@@ -83,12 +83,12 @@ export function monthSpend(cardTxs: Transaction[], debts: RecurringDebt[], month
 // ---------------------------------------------------------------------------
 
 export const COMPOSITION = [
-  { key: "contas", label: "Contas fixas e boletos", color: "#3f3f46", text: "#fff" },
-  { key: "parcelas", label: "Parcelas", color: "#4f52d6", text: "#fff" },
-  { key: "mercado", label: "Mercado", color: "#5fd3ad", text: "#064e3b" },
-  { key: "restaurantes", label: "Restaurantes", color: "#f59e0b", text: "#451a03" },
-  { key: "compras", label: "Compras", color: "#f472b6", text: "#500724" },
-  { key: "outros", label: "Outros", color: "#cbd5e1", text: "#1e293b" },
+  { key: "contas", label: "Contas fixas e boletos", color: "#0b0b0b", text: "#fdefd6" },
+  { key: "parcelas", label: "Parcelas", color: "#002941", text: "#fdefd6" },
+  { key: "mercado", label: "Mercado", color: "#5aa9cf", text: "#002941" },
+  { key: "restaurantes", label: "Restaurantes", color: "#b9e2f5", text: "#002941" },
+  { key: "compras", label: "Compras", color: "#c9a46b", text: "#0b0b0b" },
+  { key: "outros", label: "Outros", color: "#ebebef", text: "#0b0b0b" },
 ] as const;
 
 export type CompositionKey = (typeof COMPOSITION)[number]["key"];

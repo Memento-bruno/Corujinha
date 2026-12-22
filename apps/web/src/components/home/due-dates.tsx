@@ -116,7 +116,7 @@ export function DueDates() {
     <section aria-labelledby="due-title" className="rounded-3xl border border-[#ebebef] bg-white p-3.5 sm:p-4 sm:px-5">
       <div className="flex items-center justify-between gap-3">
         <h2 id="due-title" className="flex items-center gap-2 text-[15px] font-bold">
-          <CalendarClock className="size-[18px] text-[#4f52d6]" /> Próximos vencimentos
+          <CalendarClock className="size-[18px] text-[#002941]" /> Próximos vencimentos
         </h2>
         <button
           type="button"
@@ -136,7 +136,7 @@ export function DueDates() {
               <li
                 key={it.key}
                 className={cn(
-                  "flex min-w-[176px] shrink-0 flex-col rounded-2xl border border-zinc-200 bg-[#F4F5F7]/60",
+                  "flex min-w-[176px] shrink-0 flex-col rounded-2xl border border-zinc-200 bg-[#f4f6f8]/60",
                   it.paid && "opacity-70",
                 )}
               >

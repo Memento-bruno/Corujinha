@@ -54,8 +54,8 @@ export function EvolutionChart() {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="evo-title" className="text-base font-bold">Evolução dos gastos</h2>
         <div className="flex gap-3.5 text-xs text-zinc-700">
-          <span className="flex items-center gap-1.5"><span className="h-[3px] w-4 rounded bg-[#4f52d6]" aria-hidden />Real</span>
-          <span className="flex items-center gap-1.5"><span className="w-4 border-t-[3px] border-dotted border-[#8b8ff5]" aria-hidden />Prevista</span>
+          <span className="flex items-center gap-1.5"><span className="h-[3px] w-4 rounded bg-[#002941]" aria-hidden />Real</span>
+          <span className="flex items-center gap-1.5"><span className="w-4 border-t-[3px] border-dotted border-[#5aa9cf]" aria-hidden />Prevista</span>
         </div>
       </div>
       <div
@@ -64,8 +64,8 @@ export function EvolutionChart() {
         aria-label={`Gastos por mês: ${data.map((m) => `${monthName(m.month)} ${fmt.money(m.total)}${m.forecast ? " previsto" : ""}`).join(", ")}`}
       >
         {zoneLeft !== null && (
-          <div className="absolute inset-y-0 right-0 rounded-xl bg-[#4f52d6]/[.05]" style={{ left: `${zoneLeft}%` }} aria-hidden>
-            <span className="absolute -top-5 left-2.5 text-[11px] font-bold tracking-wide text-[#4f52d6] uppercase">Previsto</span>
+          <div className="absolute inset-y-0 right-0 rounded-xl bg-[#002941]/[.05]" style={{ left: `${zoneLeft}%` }} aria-hidden>
+            <span className="absolute -top-5 left-2.5 text-[11px] font-bold tracking-wide text-[#002941] uppercase">Previsto</span>
           </div>
         )}
         {ticks.map((t) => (
@@ -87,18 +87,18 @@ export function EvolutionChart() {
         >
           <defs>
             <linearGradient id="evoFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#4f52d6" stopOpacity="0.28" />
-              <stop offset="100%" stopColor="#4f52d6" stopOpacity="0" />
+              <stop offset="0%" stopColor="#002941" stopOpacity="0.28" />
+              <stop offset="100%" stopColor="#002941" stopOpacity="0" />
             </linearGradient>
             <linearGradient id="evoFillFc" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#4f52d6" stopOpacity="0.12" />
-              <stop offset="100%" stopColor="#4f52d6" stopOpacity="0" />
+              <stop offset="0%" stopColor="#002941" stopOpacity="0.12" />
+              <stop offset="100%" stopColor="#002941" stopOpacity="0" />
             </linearGradient>
           </defs>
           <path d={area(past)} fill="url(#evoFill)" />
           <path d={area(fut)} fill="url(#evoFillFc)" />
-          <path d={smooth(past)} fill="none" stroke="#4f52d6" strokeWidth="3.5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-          <path d={smooth(fut)} fill="none" stroke="#8b8ff5" strokeWidth="3" strokeDasharray="2 7" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          <path d={smooth(past)} fill="none" stroke="#002941" strokeWidth="3.5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          <path d={smooth(fut)} fill="none" stroke="#5aa9cf" strokeWidth="3" strokeDasharray="2 7" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
         </svg>
         {data.map((m, i) => {
           const sel = m.month === d.month;
@@ -113,7 +113,7 @@ export function EvolutionChart() {
             >
               <span
                 className="absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] bg-white"
-                style={{ left: `${xs[i]}%`, top: `${ys[i]}%`, borderColor: m.forecast ? "#8b8ff5" : "#4f52d6", ...(sel ? { width: 16, height: 16, background: "#4f52d6" } : {}) }}
+                style={{ left: `${xs[i]}%`, top: `${ys[i]}%`, borderColor: m.forecast ? "#5aa9cf" : "#002941", ...(sel ? { width: 16, height: 16, background: "#002941" } : {}) }}
               />
               <span
                 className={`tabular absolute -translate-x-1/2 ${valley ? "translate-y-[12px]" : "-translate-y-[calc(100%+10px)]"} text-[10px] font-bold whitespace-nowrap sm:text-[11px] ${m.forecast ? "text-zinc-500" : "text-zinc-900"} ${i % 2 && !sel ? "hidden sm:block" : ""}`}

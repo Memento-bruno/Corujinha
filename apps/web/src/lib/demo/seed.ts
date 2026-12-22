@@ -23,8 +23,8 @@ export function defaultConfig(names?: { a?: string; b?: string }): HouseholdConf
   return {
     schemaVersion: 1,
     users: {
-      USER_A: { id: "USER_A", name: names?.a ?? "Bruno", avatarColor: "#6366f1" },
-      USER_B: { id: "USER_B", name: names?.b ?? "Esposa", avatarColor: "#ec4899" },
+      USER_A: { id: "USER_A", name: names?.a ?? "Bruno", avatarColor: "#002941" },
+      USER_B: { id: "USER_B", name: names?.b ?? "Esposa", avatarColor: "#b9e2f5" },
     },
     cards: [],
     defaultSplitPercentA: 50,

@@ -78,7 +78,7 @@ export function SpendHero() {
           </div>
         </div>
 
-        <div className="rounded-2xl bg-[#F4F5F7] p-3.5 sm:p-4">
+        <div className="rounded-2xl bg-[#f4f6f8] p-3.5 sm:p-4">
           <div className="flex items-baseline justify-between gap-3">
             <span className="text-[13px] font-semibold text-zinc-600">Quanto da renda os gastos usam</span>
             <span className="tabular text-[22px] font-extrabold">{pctText(income.couple)}</span>
@@ -86,7 +86,7 @@ export function SpendHero() {
           {income.couple === null ? (
             <p className="mt-2 text-[13px] text-zinc-700">
               Coloque os salários em{" "}
-              <Link href="/configuracoes#renda" className="font-semibold text-[#4f52d6] underline">
+              <Link href="/configuracoes#renda" className="font-semibold text-[#002941] underline">
                 Configurações
               </Link>{" "}
               para ver esta conta. O valor fica escondido, só a porcentagem aparece.
@@ -109,13 +109,13 @@ export function SpendHero() {
       </div>
 
       <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-3 rounded-[20px] bg-[#F4F5F7] px-3.5 py-3 sm:px-[18px] sm:py-4">
+        <div className="flex flex-wrap items-center gap-3 rounded-[20px] bg-[#f4f6f8] px-3.5 py-3 sm:px-[18px] sm:py-4">
           <h2 className="w-full text-[13px] font-semibold text-zinc-600">Quem deve a quem</h2>
           {t ? (
             <>
               <Dot u={t.from} name={users[t.from].name} />
               <svg width="28" height="12" viewBox="0 0 40 16" aria-hidden className="shrink-0">
-                <path d="M2 8 H36 M30 2 L37 8 L30 14" fill="none" stroke="#18181b" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M2 8 H36 M30 2 L37 8 L30 14" fill="none" stroke="#0b0b0b" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
               <Dot u={t.to} name={users[t.to].name} />
               <p className="flex-auto text-[13px] leading-snug sm:text-sm">
@@ -126,12 +126,12 @@ export function SpendHero() {
           ) : (
             <p className="flex-auto text-sm">Ninguém deve nada neste mês.</p>
           )}
-          <Link href="/acerto" className="text-[13px] font-semibold text-[#4f52d6]">
+          <Link href="/acerto" className="text-[13px] font-semibold text-[#002941]">
             Detalhes
           </Link>
         </div>
 
-        <div className="flex flex-auto flex-col gap-2 rounded-[20px] bg-[#F4F5F7] px-3.5 py-3 sm:px-[18px] sm:py-3.5">
+        <div className="flex flex-auto flex-col gap-2 rounded-[20px] bg-[#f4f6f8] px-3.5 py-3 sm:px-[18px] sm:py-3.5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[13px] font-semibold text-zinc-600">Meta de gastos do mês</h2>
             {goal > 0 && <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${goalChip.tone}`}>{goalChip.label}</span>}
@@ -158,7 +158,7 @@ export function SpendHero() {
           ) : (
             <p className="text-sm text-zinc-700">
               Defina a meta do mês em{" "}
-              <Link href="/configuracoes" className="font-semibold text-[#4f52d6] underline">
+              <Link href="/configuracoes" className="font-semibold text-[#002941] underline">
                 Configurações
               </Link>
               .

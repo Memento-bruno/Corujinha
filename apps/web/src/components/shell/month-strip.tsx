@@ -78,7 +78,7 @@ export function MonthStrip() {
         type="button"
         onClick={() => setMonth(d.openMonth)}
         disabled={d.month === d.openMonth}
-        className="ml-1 flex h-12 shrink-0 items-center rounded-[14px] bg-[#4f52d6] px-3.5 text-sm font-bold text-white transition disabled:bg-zinc-100 disabled:text-zinc-400"
+        className="ml-1 flex h-12 shrink-0 items-center rounded-[14px] bg-[#002941] px-3.5 text-sm font-bold text-white transition disabled:bg-zinc-100 disabled:text-zinc-400"
         title="Voltar para a fatura em aberto"
       >
         Hoje

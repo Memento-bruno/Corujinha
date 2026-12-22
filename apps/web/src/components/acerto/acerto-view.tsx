@@ -41,7 +41,7 @@ export function AcertoView() {
         <Card className="relative overflow-hidden p-5 sm:p-6">
           <div
             className="pointer-events-none absolute inset-0 opacity-70"
-            style={{ background: "radial-gradient(90% 70% at 100% 0%, #e0e3ff 0%, transparent 60%), radial-gradient(70% 60% at 0% 100%, #d1fae5 0%, transparent 60%)" }}
+            style={{ background: "radial-gradient(90% 70% at 100% 0%, #b9e2f5 0%, transparent 60%), radial-gradient(70% 60% at 0% 100%, #b6dfed 0%, transparent 60%)" }}
           />
           <div className="relative">
             <p className="text-xs font-semibold tracking-wide text-zinc-500 uppercase">Acerto líquido de {monthLabel(d.month)}</p>

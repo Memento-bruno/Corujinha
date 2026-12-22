@@ -15,10 +15,10 @@ const CHIP: Record<FinancialHealth["label"], string> = {
 
 /** Cor da barra pelo quanto o fator tira de pontos (25 = ótimo). */
 function barColor(points: number): string {
-  if (points >= 20) return "#22c55e";
-  if (points >= 12) return "#eab308";
-  if (points >= 6) return "#f97316";
-  return "#dc2626";
+  if (points >= 20) return "#2d7faa";
+  if (points >= 12) return "#5aa9cf";
+  if (points >= 6) return "#ef7c81";
+  return "#e41c24";
 }
 
 const WORST_TEXT: Record<string, string> = {
@@ -48,12 +48,12 @@ export function HealthCard() {
         <svg width="112" height="112" viewBox="0 0 112 112" role="img" aria-label={`Índice de saúde financeira: ${h.score} de 100, ${h.label}`} className="shrink-0">
           <defs>
             <linearGradient id="hRing" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stopColor="#22c55e" />
-              <stop offset=".6" stopColor="#eab308" />
-              <stop offset="1" stopColor="#f97316" />
+              <stop offset="0" stopColor="#002941" />
+              <stop offset=".6" stopColor="#2d7faa" />
+              <stop offset="1" stopColor="#b9e2f5" />
             </linearGradient>
           </defs>
-          <circle cx="56" cy="56" r="46" fill="none" stroke="#eeeef2" strokeWidth="12" />
+          <circle cx="56" cy="56" r="46" fill="none" stroke="#ebebef" strokeWidth="12" />
           <circle
             cx="56"
             cy="56"
@@ -67,7 +67,7 @@ export function HealthCard() {
             style={{ transition: "stroke-dasharray 1s cubic-bezier(.3,0,.2,1)" }}
             transform="rotate(-90 56 56)"
           />
-          <text x="56" y="60" textAnchor="middle" fontSize="30" fontWeight="800" fill="#18181b">{h.score}</text>
+          <text x="56" y="60" textAnchor="middle" fontSize="30" fontWeight="800" fill="#0b0b0b">{h.score}</text>
           <text x="56" y="78" textAnchor="middle" fontSize="11" fontWeight="600" fill="#71717a">de 100</text>
         </svg>
         <div className="flex flex-col gap-1.5">
@@ -84,7 +84,7 @@ export function HealthCard() {
               <span>{f.label}</span>
               <b>{formatPct(Math.round(f.value))}</b>
             </div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#eeeef2]">
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#ebebef]">
               <div
                 className={`h-full rounded-full ${GROW}`}
                 style={{ width: shown ? `${Math.min(100, f.value)}%` : "0%", background: barColor(f.points), transitionDelay: `${200 + i * 100}ms` }}

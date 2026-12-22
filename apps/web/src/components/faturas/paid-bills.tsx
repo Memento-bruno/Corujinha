@@ -60,7 +60,7 @@ export function PaidBills() {
     <section aria-labelledby="paid-bills-title" className="rounded-3xl border border-[#ebebef] bg-white p-4 sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="paid-bills-title" className="flex items-center gap-2 text-base font-bold">
-          <CircleCheck className="size-[18px] text-[#4f52d6]" /> Faturas pagas de {monthName(d.month).toLowerCase()}
+          <CircleCheck className="size-[18px] text-[#002941]" /> Faturas pagas de {monthName(d.month).toLowerCase()}
         </h2>
         <p className="text-sm text-zinc-600">
           {all.length === 0 ? "Nenhuma fatura neste mês" : pendingCount === 0 ? "Tudo pago 🎉" : `Falta pagar ${pendingCount} fatura${pendingCount === 1 ? "" : "s"}`}
@@ -70,7 +70,7 @@ export function PaidBills() {
         {owners.map((u) => {
           const o = bills[u];
           return (
-            <div key={u} className="rounded-2xl border border-zinc-200 bg-[#F4F5F7]/60 p-3">
+            <div key={u} className="rounded-2xl border border-zinc-200 bg-[#f4f6f8]/60 p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2 text-sm font-bold">
                   <span className="size-2.5 rounded-full" style={{ background: PERSON[u].bg }} />
