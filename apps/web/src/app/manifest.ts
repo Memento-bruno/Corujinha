@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Faturas de cartão do casal, divisão e encontro de contas. Somente leitura.",
     start_url: "/",
     display: "standalone",
-    background_color: "#f3e2c2",
-    theme_color: "#f3e2c2",
+    background_color: "#f4f6f8",
+    theme_color: "#f4f6f8",
     lang: "pt-BR",
     icons: [
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },

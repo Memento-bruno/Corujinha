@@ -70,7 +70,7 @@ export function PaidBills() {
         {owners.map((u) => {
           const o = bills[u];
           return (
-            <div key={u} className="rounded-2xl border border-zinc-200 bg-[#f3e2c2]/60 p-3">
+            <div key={u} className="rounded-2xl border border-zinc-200 bg-[#f4f6f8]/60 p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2 text-sm font-bold">
                   <span className="size-2.5 rounded-full" style={{ background: PERSON[u].bg }} />

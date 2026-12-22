@@ -78,7 +78,7 @@ export function SpendHero() {
           </div>
         </div>
 
-        <div className="rounded-2xl bg-[#f3e2c2] p-3.5 sm:p-4">
+        <div className="rounded-2xl bg-[#f4f6f8] p-3.5 sm:p-4">
           <div className="flex items-baseline justify-between gap-3">
             <span className="text-[13px] font-semibold text-zinc-600">Quanto da renda os gastos usam</span>
             <span className="tabular text-[22px] font-extrabold">{pctText(income.couple)}</span>
@@ -109,7 +109,7 @@ export function SpendHero() {
       </div>
 
       <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-3 rounded-[20px] bg-[#f3e2c2] px-3.5 py-3 sm:px-[18px] sm:py-4">
+        <div className="flex flex-wrap items-center gap-3 rounded-[20px] bg-[#f4f6f8] px-3.5 py-3 sm:px-[18px] sm:py-4">
           <h2 className="w-full text-[13px] font-semibold text-zinc-600">Quem deve a quem</h2>
           {t ? (
             <>
@@ -131,7 +131,7 @@ export function SpendHero() {
           </Link>
         </div>
 
-        <div className="flex flex-auto flex-col gap-2 rounded-[20px] bg-[#f3e2c2] px-3.5 py-3 sm:px-[18px] sm:py-3.5">
+        <div className="flex flex-auto flex-col gap-2 rounded-[20px] bg-[#f4f6f8] px-3.5 py-3 sm:px-[18px] sm:py-3.5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[13px] font-semibold text-zinc-600">Meta de gastos do mês</h2>
             {goal > 0 && <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${goalChip.tone}`}>{goalChip.label}</span>}

@@ -136,7 +136,7 @@ export function DueDates() {
               <li
                 key={it.key}
                 className={cn(
-                  "flex min-w-[176px] shrink-0 flex-col rounded-2xl border border-zinc-200 bg-[#f3e2c2]/60",
+                  "flex min-w-[176px] shrink-0 flex-col rounded-2xl border border-zinc-200 bg-[#f4f6f8]/60",
                   it.paid && "opacity-70",
                 )}
               >
