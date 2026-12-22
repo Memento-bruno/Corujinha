@@ -57,7 +57,7 @@ export function PaidBills() {
   };
 
   return (
-    <section aria-labelledby="paid-bills-title" className="rounded-3xl border border-[#e6d4b5] bg-white p-4 sm:p-6">
+    <section aria-labelledby="paid-bills-title" className="rounded-3xl border border-[#ebebef] bg-white p-4 sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="paid-bills-title" className="flex items-center gap-2 text-base font-bold">
           <CircleCheck className="size-[18px] text-[#002941]" /> Faturas pagas de {monthName(d.month).toLowerCase()}

@@ -88,7 +88,7 @@ export const COMPOSITION = [
   { key: "mercado", label: "Mercado", color: "#5aa9cf", text: "#002941" },
   { key: "restaurantes", label: "Restaurantes", color: "#b9e2f5", text: "#002941" },
   { key: "compras", label: "Compras", color: "#c9a46b", text: "#0b0b0b" },
-  { key: "outros", label: "Outros", color: "#e6d4b5", text: "#0b0b0b" },
+  { key: "outros", label: "Outros", color: "#ebebef", text: "#0b0b0b" },
 ] as const;
 
 export type CompositionKey = (typeof COMPOSITION)[number]["key"];

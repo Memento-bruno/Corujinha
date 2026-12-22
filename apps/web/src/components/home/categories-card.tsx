@@ -28,7 +28,7 @@ export function CategoriesCard() {
   const [ref, shown] = useReveal<HTMLElement>();
   const [mode, setMode] = useState<"donut" | "bars">("donut");
   return (
-    <section ref={ref} aria-labelledby="cat-title" className="min-w-0 flex-[1_1_400px] rounded-3xl border border-[#e6d4b5] bg-white p-4 sm:p-6">
+    <section ref={ref} aria-labelledby="cat-title" className="min-w-0 flex-[1_1_400px] rounded-3xl border border-[#ebebef] bg-white p-4 sm:p-6">
       {/* Título numa linha só; se os botões não couberem ao lado, descem juntos para a linha de baixo. */}
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-3">
         <div className="min-w-0">
@@ -103,7 +103,7 @@ function Donut({ rows, sum, shown, center }: { rows: [CategoryId, number][]; sum
     <div className="mt-5">
       <div className="relative mx-auto size-56">
         <svg viewBox="0 0 180 180" className="size-full -rotate-90" role="img" aria-label={data.map((x) => `${x.name} ${Math.round((x.value / sum) * 100)} por cento`).join(", ")}>
-          <circle cx="90" cy="90" r={R} fill="none" stroke="#e6d4b5" strokeWidth="26" />
+          <circle cx="90" cy="90" r={R} fill="none" stroke="#ebebef" strokeWidth="26" />
           {segs.map((x) => (
             <circle
               key={x.key}

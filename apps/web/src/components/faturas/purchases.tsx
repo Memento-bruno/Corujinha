@@ -505,7 +505,7 @@ function Row({
     <li
       className={cn(
         "rounded-2xl border transition",
-        open ? "border-zinc-900" : pred ? "border-dashed border-amber-300 bg-amber-50/40" : "border-[#e6d4b5]",
+        open ? "border-zinc-900" : pred ? "border-dashed border-amber-300 bg-amber-50/40" : "border-[#ebebef]",
       )}
     >
       <button onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 p-3 text-left">

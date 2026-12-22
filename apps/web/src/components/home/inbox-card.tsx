@@ -81,7 +81,7 @@ export function InboxCard() {
     router.push(`/faturas?filtro=${l.filtro}`);
   };
   return (
-    <section aria-labelledby="inbox-title" className="rounded-3xl border border-[#e6d4b5] bg-white p-3.5 sm:p-4 sm:px-5">
+    <section aria-labelledby="inbox-title" className="rounded-3xl border border-[#ebebef] bg-white p-3.5 sm:p-4 sm:px-5">
       <h2 id="inbox-title" className="flex items-center gap-2 text-[15px] font-bold">
         <CheckCheck className="size-[18px] text-[#002941]" /> Para conferir
       </h2>

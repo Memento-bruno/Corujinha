@@ -23,7 +23,7 @@ export function CardsStrip() {
     .sort((a, b) => b.total - a.total);
   const top = Math.max(1, cards[0]?.total ?? 1);
   return (
-    <section ref={ref} aria-labelledby="cards-title" className="rounded-3xl border border-[#e6d4b5] bg-white p-4 sm:p-6">
+    <section ref={ref} aria-labelledby="cards-title" className="rounded-3xl border border-[#ebebef] bg-white p-4 sm:p-6">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 id="cards-title" className="text-base font-bold sm:text-lg">Gasto por cartão</h2>

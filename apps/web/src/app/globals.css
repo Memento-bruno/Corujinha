@@ -4,11 +4,12 @@
  * Paleta Corujinha (dez/2026)
  *   Raven Black   #0B0B0B  primária (textos, botões, menu)
  *   Powder Blue   #B9E2F5  secundária
- *   Pale Pine     #FDEFD6  terciária / "brancos" (cartões)
+ *   Pale Pine     #FDEFD6  terciária (detalhes: cartões de crédito, textos claros sobre o azul)
  *   Soft Blue     #B6DFED  cor leve
  *   Midnight Navy #002941  cor pesada (links, gráficos, destaque azul)
  *   Poppy Red     #E41C24  destaques e tudo que é NEGATIVO
  * Regra do Bruno: azuis = positivo, Poppy Red = negativo.
+ * Fundo do app e dos cartões/gráficos: cinza quase branco (Bruno não quis creme).
  * As escalas do Tailwind são redefinidas abaixo para que as classes que o app já usa
  * (zinc, emerald, rose...) caiam nessas cores sem precisar mexer em cada tela.
  */
@@ -24,19 +25,19 @@
 
   /* Fundo do app e "brancos" */
   --color-app: #f4f6f8;
-  --color-white: #fdefd6;
+  --color-white: #fbfbfc;
   --color-black: #0b0b0b;
 
-  /* Neutros: do Pale Pine ao Raven Black */
-  --color-zinc-50: #fbf2e1;
-  --color-zinc-100: #f2e3c8;
-  --color-zinc-200: #e6d4b5;
-  --color-zinc-300: #cdbd9f;
-  --color-zinc-400: #9d9383;
-  --color-zinc-500: #6c665e;
-  --color-zinc-600: #4d4944;
-  --color-zinc-700: #34322f;
-  --color-zinc-800: #1d1c1b;
+  /* Neutros: cinzas quase brancos até o Raven Black (Bruno pediu fundos cinza claro, não creme) */
+  --color-zinc-50: #fafafa;
+  --color-zinc-100: #f4f4f5;
+  --color-zinc-200: #e4e4e7;
+  --color-zinc-300: #d4d4d8;
+  --color-zinc-400: #a1a1aa;
+  --color-zinc-500: #71717a;
+  --color-zinc-600: #52525b;
+  --color-zinc-700: #3f3f46;
+  --color-zinc-800: #1f1f22;
   --color-zinc-900: #0b0b0b;
   --color-zinc-950: #050505;
 
@@ -279,10 +280,10 @@ body {
 
 /* Trilho listrado das barras de progresso (como nas referências) */
 .track-striped {
-  background-color: #f2e3c8;
+  background-color: #f4f4f5;
   background-image: repeating-linear-gradient(
     -45deg,
-    rgba(0, 41, 65, 0.12) 0 2px,
+    rgba(161, 161, 170, 0.18) 0 2px,
     transparent 2px 7px
   );
 }

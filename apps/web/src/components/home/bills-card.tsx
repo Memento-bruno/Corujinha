@@ -16,7 +16,7 @@ export function BillsCard() {
   const debts = d.viewDebts.filter((x) => isDebtActiveIn(x, d.month)).sort((a, b) => a.dueDay - b.dueDay);
   const total = debts.reduce((s, x) => s + x.amount, 0);
   return (
-    <section aria-labelledby="fix-title" className="min-w-0 flex-[1_1_340px] rounded-3xl border border-[#e6d4b5] bg-white p-4 sm:p-6">
+    <section aria-labelledby="fix-title" className="min-w-0 flex-[1_1_340px] rounded-3xl border border-[#ebebef] bg-white p-4 sm:p-6">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 id="fix-title" className="text-base font-bold sm:text-lg">Contas fixas e boletos</h2>
@@ -36,7 +36,7 @@ export function BillsCard() {
         <ul className="mt-4">
           {debts.map((x) => (
             <li key={x.id}>
-              <button type="button" onClick={() => setEditing(x)} className="flex w-full items-center justify-between gap-3 border-b border-[#e6d4b5] py-3 text-left">
+              <button type="button" onClick={() => setEditing(x)} className="flex w-full items-center justify-between gap-3 border-b border-[#ebebef] py-3 text-left">
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold">{x.description}</div>
                   <div className="text-xs text-zinc-600">

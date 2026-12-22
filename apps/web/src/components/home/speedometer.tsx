@@ -36,7 +36,7 @@ export function Speedometer({ ratio, label, shown = true }: { ratio: number; lab
     const [x0, y0] = pt((i * 180) / N + GAP / 2, R);
     const [x1, y1] = pt(((i + 1) * 180) / N - GAP / 2, R);
     const t = (i + 0.5) / N;
-    return { d: `M${x0.toFixed(2)},${y0.toFixed(2)} A${R},${R} 0 0 1 ${x1.toFixed(2)},${y1.toFixed(2)}`, color: t <= pct && shown ? hue(t) : "#e6d4b5", delay: Math.round(t * 900) };
+    return { d: `M${x0.toFixed(2)},${y0.toFixed(2)} A${R},${R} 0 0 1 ${x1.toFixed(2)},${y1.toFixed(2)}`, color: t <= pct && shown ? hue(t) : "#ebebef", delay: Math.round(t * 900) };
   });
   const ticks = [0, 25, 50, 75, 100].map((v) => {
     const [x, y] = pt((v / 100) * 180, R - 26);
@@ -61,7 +61,7 @@ export function Speedometer({ ratio, label, shown = true }: { ratio: number; lab
         />
       ))}
       {ticks.map((t) => (
-        <text key={t.v} x={t.x} y={t.y} textAnchor="middle" fontSize={10} fontWeight={600} fill="#6c665e">
+        <text key={t.v} x={t.x} y={t.y} textAnchor="middle" fontSize={10} fontWeight={600} fill="#71717a">
           {t.v}
         </text>
       ))}

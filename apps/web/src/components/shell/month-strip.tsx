@@ -43,7 +43,7 @@ export function MonthStrip() {
     box.scrollTo({ left: Math.max(0, left), behavior: "smooth" });
   }, [d.month, ref]);
   return (
-    <nav aria-label="Escolher mês" className="flex min-w-0 max-w-full gap-1.5 rounded-[18px] border border-[#e6d4b5] bg-white p-1">
+    <nav aria-label="Escolher mês" className="flex min-w-0 max-w-full gap-1.5 rounded-[18px] border border-[#ebebef] bg-white p-1">
       <div
         ref={ref}
         {...drag}

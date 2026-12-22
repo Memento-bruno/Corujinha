@@ -14,7 +14,7 @@ export const CATEGORIES: Record<CategoryId, CategoryMeta> = {
   saude: { id: "saude", label: "Saúde", essential: true, highFrequency: false, color: "#3d93bd" },
   farmacia: { id: "farmacia", label: "Farmácia", essential: true, highFrequency: false, color: "#b6dfed" },
   educacao: { id: "educacao", label: "Educação", essential: true, highFrequency: false, color: "#1d1c1b" },
-  assinaturas: { id: "assinaturas", label: "Assinaturas", essential: false, highFrequency: false, color: "#6c665e" },
+  assinaturas: { id: "assinaturas", label: "Assinaturas", essential: false, highFrequency: false, color: "#71717a" },
   lazer: { id: "lazer", label: "Lazer", essential: false, highFrequency: false, color: "#c9a46b" },
   compras: { id: "compras", label: "Compras", essential: false, highFrequency: false, color: "#a6bfcd" },
   viagem: { id: "viagem", label: "Viagem", essential: false, highFrequency: false, color: "#e2c38f" },

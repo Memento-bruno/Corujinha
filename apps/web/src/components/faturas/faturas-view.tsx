@@ -22,7 +22,7 @@ import { Purchases } from "./purchases";
 import { DebtSheet, KINDS, RecurringTab, newDebt } from "./recurring-tab";
 import { splitLabel } from "./split-badge";
 
-const panel = "rounded-3xl border border-[#e6d4b5] bg-white p-4 sm:p-6";
+const panel = "rounded-3xl border border-[#ebebef] bg-white p-4 sm:p-6";
 const pillBtn =
   "inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-zinc-300 bg-white px-4 text-sm font-semibold text-zinc-900 transition hover:bg-zinc-50 disabled:opacity-60";
 
@@ -177,7 +177,7 @@ export function FaturasView() {
                     aria-pressed={active}
                     className={cn(
                       "w-[200px] shrink-0 snap-start rounded-2xl border p-2 text-left transition-[opacity,transform,border-color] duration-500 ease-out motion-reduce:transition-none",
-                      active ? "border-zinc-900 ring-1 ring-zinc-900" : "border-[#e6d4b5] hover:border-zinc-300",
+                      active ? "border-zinc-900 ring-1 ring-zinc-900" : "border-[#ebebef] hover:border-zinc-300",
                       cardId && !active && "opacity-60",
                     )}
                     style={{ opacity: shown ? undefined : 0, transform: shown ? "none" : "translateY(12px)", transitionDelay: `${i * 90}ms` }}

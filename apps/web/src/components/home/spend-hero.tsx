@@ -37,7 +37,7 @@ export function SpendHero() {
   const [ref, shown] = useReveal<HTMLElement>();
 
   return (
-    <section ref={ref} aria-labelledby="gastos-title" className="flex flex-wrap items-stretch gap-5 rounded-3xl border border-[#e6d4b5] bg-white p-4 sm:gap-8 sm:p-6">
+    <section ref={ref} aria-labelledby="gastos-title" className="flex flex-wrap items-stretch gap-5 rounded-3xl border border-[#ebebef] bg-white p-4 sm:gap-8 sm:p-6">
       <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-3.5">
         <div className="flex flex-wrap items-center gap-2">
           <h1 id="gastos-title" className="text-base font-bold text-zinc-900 sm:text-lg">

@@ -39,7 +39,7 @@ export function HealthCard() {
   const trend =
     diff === null ? "" : diff === 0 ? `Igual a ${monthName(d.prevMonth)}.` : `${diff > 0 ? "Subiu" : "Caiu"} ${Math.abs(diff)} ponto${Math.abs(diff) === 1 ? "" : "s"} desde ${monthName(d.prevMonth)}.`;
   return (
-    <section ref={ref} aria-labelledby="saude-title" className="flex min-w-0 flex-[1_1_300px] flex-col gap-3.5 rounded-3xl border border-[#e6d4b5] bg-white p-4 sm:p-6">
+    <section ref={ref} aria-labelledby="saude-title" className="flex min-w-0 flex-[1_1_300px] flex-col gap-3.5 rounded-3xl border border-[#ebebef] bg-white p-4 sm:p-6">
       <div>
         <h2 id="saude-title" className="text-base font-bold">Saúde financeira</h2>
         <p className="mt-1 text-[13px] text-zinc-600">Nota de 0 a 100, calculada por regras simples</p>
@@ -53,7 +53,7 @@ export function HealthCard() {
               <stop offset="1" stopColor="#b9e2f5" />
             </linearGradient>
           </defs>
-          <circle cx="56" cy="56" r="46" fill="none" stroke="#e6d4b5" strokeWidth="12" />
+          <circle cx="56" cy="56" r="46" fill="none" stroke="#ebebef" strokeWidth="12" />
           <circle
             cx="56"
             cy="56"
@@ -68,7 +68,7 @@ export function HealthCard() {
             transform="rotate(-90 56 56)"
           />
           <text x="56" y="60" textAnchor="middle" fontSize="30" fontWeight="800" fill="#0b0b0b">{h.score}</text>
-          <text x="56" y="78" textAnchor="middle" fontSize="11" fontWeight="600" fill="#6c665e">de 100</text>
+          <text x="56" y="78" textAnchor="middle" fontSize="11" fontWeight="600" fill="#71717a">de 100</text>
         </svg>
         <div className="flex flex-col gap-1.5">
           <span className={`self-start rounded-full px-2.5 py-0.5 text-xs font-bold ${CHIP[h.label]}`}>{h.label}</span>
@@ -84,7 +84,7 @@ export function HealthCard() {
               <span>{f.label}</span>
               <b>{formatPct(Math.round(f.value))}</b>
             </div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#e6d4b5]">
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#ebebef]">
               <div
                 className={`h-full rounded-full ${GROW}`}
                 style={{ width: shown ? `${Math.min(100, f.value)}%` : "0%", background: barColor(f.points), transitionDelay: `${200 + i * 100}ms` }}

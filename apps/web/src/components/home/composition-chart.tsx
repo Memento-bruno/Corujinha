@@ -27,7 +27,7 @@ export function CompositionChart() {
   const grid = [0.25, 0.5, 0.75, 1];
 
   return (
-    <section ref={ref} aria-labelledby="stack-title" className="rounded-3xl border border-[#e6d4b5] bg-white p-4 sm:p-6">
+    <section ref={ref} aria-labelledby="stack-title" className="rounded-3xl border border-[#ebebef] bg-white p-4 sm:p-6">
       <h2 id="stack-title" className="text-base font-bold sm:text-lg">Do que é feito cada mês</h2>
       <p className="mt-1 text-[13px] text-zinc-600 sm:text-sm">Os meses depois de {monthName(d.openMonth)} são previstos (listrados).</p>
       <div className="mt-4 flex flex-wrap gap-2">
